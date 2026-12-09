@@ -190,6 +190,37 @@ html[dir='rtl'] .fi-sidebar-group-label {
     color: inherit;
 }
 
+/*
+ * Collapsed rail: the restaurant switcher opens beside the rail, level with its
+ * button, instead of over the dark rail (the panel is positioned in the sidebar box).
+ */
+@media (min-width: 64rem) {
+    .fi-sidebar:not(.fi-sidebar-open) .fi-tenant-menu .fi-dropdown-panel {
+        top: 1.5rem !important;
+        right: auto !important;
+        left: calc(100% + 0.75rem) !important;
+    }
+
+    html[dir='rtl'] .fi-sidebar:not(.fi-sidebar-open) .fi-tenant-menu .fi-dropdown-panel {
+        left: auto !important;
+        right: calc(100% + 0.75rem) !important;
+    }
+}
+
+/*
+ * The account menu always opens inside the screen, under its avatar at the end of
+ * the topbar, whatever direction the floating library computed it in.
+ */
+.fi-topbar .fi-user-menu .fi-dropdown-panel {
+    left: auto !important;
+    right: 1rem !important;
+}
+
+html[dir='rtl'] .fi-topbar .fi-user-menu .fi-dropdown-panel {
+    right: auto !important;
+    left: 1rem !important;
+}
+
 /* --------------------------------------------------------------- topbar */
 
 .fi-topbar {
