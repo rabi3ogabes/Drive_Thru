@@ -21,6 +21,8 @@ return [
         'links' => 'Guest links',
         'links_hint' => 'How guests reach your menu from links and QR codes.',
         'charges' => 'Tax and service',
+        'live_overview' => 'Live overview',
+        'live_overview_hint' => 'How Operations → Overview looks on your screens: a card per branch, or the kitchen pass with every open order as a ticket by station.',
         'rules' => 'Order rules',
     ],
     'fields' => [

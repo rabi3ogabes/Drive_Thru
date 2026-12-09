@@ -7,6 +7,7 @@ namespace App\Filament\App\Pages;
 use App\Domain\Access\Enums\RestaurantPermission;
 use App\Domain\Branches\Enums\MenuLinkMode;
 use App\Domain\Branches\Models\Branch;
+use App\Domain\Ordering\Enums\OpsBoardStyle;
 use App\Domain\Themes\ThemeResolver;
 use App\Filament\App\Workspace;
 use App\Filament\App\WorkspaceNavigationGroup;
@@ -92,6 +93,7 @@ class RestaurantSettings extends Page
             'cancellation_window_minutes' => $restaurant->cancellation_window_minutes,
             'quiet_hours_start' => $restaurant->quiet_hours_start,
             'quiet_hours_end' => $restaurant->quiet_hours_end,
+            'ops_board' => $restaurant->ops_board->value,
         ]);
     }
 
@@ -199,6 +201,14 @@ class RestaurantSettings extends Page
                                         ->helperText(__('settings.fields.service_fee_hint'))
                                         ->numeric()->minValue(0)->maxValue(30)->step(0.01)->required()->suffix('%'),
                                 ]),
+                            Section::make(__('settings.sections.live_overview'))
+                                ->description(__('settings.sections.live_overview_hint'))
+                                ->schema([
+                                    Radio::make('ops_board')
+                                        ->hiddenLabel()
+                                        ->options(OpsBoardStyle::class)
+                                        ->required(),
+                                ]),
                             Section::make(__('settings.sections.rules'))
                                 ->columns(['default' => 1, 'md' => 2])
                                 ->schema([
@@ -275,6 +285,7 @@ class RestaurantSettings extends Page
             'cancellation_window_minutes' => (int) $state['cancellation_window_minutes'],
             'quiet_hours_start' => $this->wallClock($state['quiet_hours_start'] ?? null),
             'quiet_hours_end' => $this->wallClock($state['quiet_hours_end'] ?? null),
+            'ops_board' => $state['ops_board'] instanceof OpsBoardStyle ? $state['ops_board'] : OpsBoardStyle::from((string) $state['ops_board']),
         ])->save();
 
         Notification::make()->success()->title(__('settings.saved'))->send();
