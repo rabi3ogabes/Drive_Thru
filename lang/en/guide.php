@@ -81,6 +81,7 @@ return [
             ],
             'tips' => [
                 'Only people who cover every branch (the owner and managers of all branches) can open it.',
+                'Prefer the kitchen pass? In Restaurant settings → Ordering → Live overview, choose Pass: one branch at a time, each open order hanging as a ticket by station that turns red when it runs late, with what to start next.',
             ],
         ],
 

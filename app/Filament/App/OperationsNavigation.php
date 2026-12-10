@@ -14,7 +14,8 @@ use Filament\Navigation\NavigationItem;
 
 /**
  * Sidebar links from the restaurant workspace to the live operations
- * screens, shown only to people whose position allows each screen.
+ * screens, shown only to people whose position allows each screen. Each opens
+ * in its own window, so the workspace stays open behind the screen.
  */
 final class OperationsNavigation
 {
@@ -37,6 +38,7 @@ final class OperationsNavigation
                 ->group(WorkspaceNavigationGroup::Operations)
                 ->sort(0)
                 ->url(fn (): string => route('ops.overview', self::restaurant()))
+                ->openUrlInNewTab()
                 ->visible(fn (): bool => self::restaurant() !== null && self::user() !== null && app(ChannelAccess::class)->restaurantDashboard(self::user(), self::restaurant()->id)),
         ];
 
@@ -47,6 +49,7 @@ final class OperationsNavigation
                 ->group(WorkspaceNavigationGroup::Operations)
                 ->sort($sort)
                 ->url(fn (): string => route('ops.go', [self::restaurant(), $screen]))
+                ->openUrlInNewTab()
                 ->visible(fn (): bool => self::allowed(OpsController::SCREENS[$screen][1]));
         }
 
