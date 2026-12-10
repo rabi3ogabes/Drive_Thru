@@ -1,84 +1,77 @@
-# Test mode: a simulated day on a real restaurant
+# Test mode: an automatic test order every 5 minutes
 
-Status: design for review (approved direction: option 1, 2026-11-24).
+Status: revised 2026-12-10 from the owner's direction (supersedes the 2026-11-24 draft).
 
 ## 1. Purpose
 
-The platform team turns on **test mode** for one restaurant (e.g. Tea Time). For the chosen time, fake guests use the restaurant as real guests would, across all three services, through the system's own actions. The owner, staff and the platform team see everything live (kitchen, window, pager, stamps and Pass boards, guest pages), can work the orders themselves, and nothing reaches real people, reports or invoices. When test mode ends, every trace is removed.
+The platform team switches **test mode** on for one client restaurant. From then on, every 5 minutes while the branch is open, a test guest places a Drive-Thru order that goes through **every step of the real flow**, from order to handover at the window. Completed test orders are **recorded in the day like real ones** (today's sales and orders, payment collected, order history), so the owner sees the whole system working. Switching test mode **off resets the restaurant**: every test order, test guest and everything they produced is deleted, and the day's figures return to real activity only.
 
-Success: switch it on for Tea Time → within a minute orders hang on the Pass board and kitchen screen, cars "arrive", pager tickets ring, stamps are asked for; switch it off (or let it expire) → Tea Time is exactly as before.
-
-## 2. Decisions already made
+## 2. Decisions
 
 | Question | Decision |
 |---|---|
-| Where it runs | On the real restaurant, its real menu, branches and screens |
-| Who moves orders | The simulation, unless staff act first on a screen |
-| Pace | Calm (≈ 1 order / 6 min), Normal (≈ 1 / 3 min), Rush (≈ 1 / min), shaped by opening hours with breakfast, lunch and evening peaks |
-| Duration | 1, 4 or 8 hours, or until closing, whichever comes first; then auto-off and wipe |
-| Who switches it | Platform team only, on the client page in `/admin` |
-| Visibility | A "Test mode" ribbon on every screen and the workspace; a TEST tag on every fake order, ticket and guest |
-| Approach | Test flag + simulator using the real actions (not raw inserts, not a hidden branch) |
+| Who switches it | Platform team, on the client page in `/admin` (Test mode card: On / Off). Audit entry for both |
+| Where | One branch of the restaurant (chosen when switching on; the first branch by default) |
+| Pace | **One new order every 5 minutes**, only while the branch is open; outside hours it waits, no catch-up burst |
+| Duration | Until the platform team switches it off |
+| The flow | Placed → Received → Preparing → Ready → car arrives → payment collected at the window → **Picked up**, each step through the real order desk and state machine |
+| Staff | Staff may act on a test order at any time; the automation only moves an order that nobody touched for its step's time |
+| Recording | Test orders count in **today's figures** (dashboard sales today, Overview / Pass board, TV, order history, payments collected) and will appear in the daily statement when Reports are built, each tagged **TEST** |
+| Switching off | Stops the automation and **deletes all test data** of that restaurant (orders, items, history, payments, guests, loyalty movements, ratings); real data untouched. The admin confirms with the counts shown |
+| Safety | Nothing leaves the system for test guests (no WhatsApp, SMS, email, push); webhooks and the public API skip test orders. (Billing is per service, not per order, so test orders cannot change a bill.) |
 
-## 3. What the simulator does (one tick per minute)
+## 3. One test order, step by step
 
-For each restaurant with test mode on and not expired, for each open branch:
+All times from the moment the order is placed (t). Each step happens only if the order is still in the previous step (staff may have moved it already).
 
-1. **New guests (Poisson arrivals).** Expected arrivals this minute = pace rate × hour weight (06–09 ×1.6, 12–14 ×1.8, 18–21 ×1.5, otherwise ×0.7; 0 when the branch is closed). Each arrival picks a service by what the restaurant has on: Drive-Thru order 70 %, Ready Call ticket 20 %, Rewards stamp request 10 % (weights renormalised over the services that are on).
-2. **Drive-Thru order.** A test guest (reused from a pool of 30 per restaurant, Arabic and English names, phones in a reserved fake range `+974 5550 0xxx`, a car colour/make/plate) orders 1–4 available products with valid modifier choices through `PlaceOrder`; payment: pay at pickup 60 %, card through the **Fake gateway** 40 %; 15 % are scheduled 20–45 min ahead.
-3. **Arrival.** Received/preparing/ready orders get the car "arriving" `prep_minutes ± 3` after `received_at` via `OrderDesk::markArrived` (system operator).
-4. **Auto-advance unless staff act.** If an order has not changed status for its stage delay (received → preparing after 1–2 min; preparing → ready after `prep_minutes ± 2`; ready + arrived → picked up after 1–3 min), the simulator moves it through `OrderDesk::advance()` as the **Simulation** actor. Any change by a person resets the clock for that order; staff can always act first.
-5. **Ready Call.** `Pager::create` a ticket (label "TEST · n"); `ready` after 3–8 min; `collected` 1–4 min later.
-6. **Rewards.** For a guest with a stamp card, `StampRequests::ask`; approved after 1–2 min by the Simulation actor; a full card is redeemed now and then.
-7. **Ratings** on 30 % of picked-up orders, 3–5 stars.
+| t | Step | How |
+|---|---|---|
+| 0 | Order placed and received | `PlaceOrder` for a test guest: 1–3 available menu items with valid option choices, Pay at pickup, a car (colour, make, plate) |
+| +1 min | Preparing | `OrderDesk::advance()` as the **Test mode** operator (system actor) |
+| + prep time (branch average, 5–8 min) | Ready | `OrderDesk::advance()` |
+| +1 min after ready | Car arrives | `OrderDesk::markArrived()` |
+| +1 min after arrival | Payment collected, handed over | `OrderDesk::collectPayment(cash)` then `OrderDesk::complete()` |
+| sometimes | Rating 4–5 stars | on 1 order in 3, after pickup |
 
-Every action goes through the same code a real guest or staff member triggers (events, broadcasts, loyalty, history), so the whole system is exercised.
+A full order takes about 10 minutes, so two or three test orders are usually on the screens at once. Loyalty points and stamps follow the restaurant's real programmes because the real actions run.
 
-## 4. Data and isolation
+## 4. Test guests
 
-- **Flag:** `is_test` (boolean, default false) on `customers`, `orders`, `pager_tickets`, `stamp_requests`, `stamp_cards`, `wallet_rewards`, `ratings`. Anything created for a test customer is test, set at creation by a model observer that reads the customer (or, for pager tickets, the simulator).
-- **Restaurant state:** `restaurant_test_modes` (restaurant_id unique, pace, started_at, ends_at, started_by, ended_at, stats JSON). One row = one run; history kept for audit, data wiped.
-- **Kept out of:** reports and exports, the dashboard and executive board numbers, invoices and billing usage, CRM lists and segments, campaigns and audiences, loyalty leaderboards, customer search, webhooks and the public API. One reusable scope `withoutTestData()` plus an **architecture test** that fails if a reporting/billing/CRM/export query reads these tables without it.
-- **Shown on:** live operations screens (kitchen, window, live board, TV, Pass, pager, stamps) and the guest pages, each test item tagged TEST.
-- **Nothing leaves the system:** `Messenger` (WhatsApp, SMS), mail and web push skip test customers and test pager tickets at one choke point; webhooks skip test orders; the Fake gateway is forced for test orders whatever the restaurant's real provider is.
-- **Wipe on end:** a queued job deletes every `is_test` row of the restaurant (children first), then stamps `ended_at`; idempotent and safe to re-run. Order numbers used by test orders are not reused (numbers keep counting).
+A pool of 12 guests per restaurant ("Test · Noora", "Test · Faisal", …), Arabic and English names, phone numbers in a range that cannot exist in Qatar (`+974 1000 xxxx`), no consent to offers. They are reused, so they build a small order history and loyalty balance while test mode runs.
 
-## 5. Admin experience
+## 5. Data
 
-On the client page in `/admin`, a **Test mode** card:
-- Off: pace (Calm / Normal / Rush, each with its rate), duration (1 / 4 / 8 hours), a warning line ("Fake guests will order at Tea Time's branches; staff will see them, tagged TEST"), **Start test mode**.
-- On: started by, ends at (countdown), live counters (orders, pager tickets, stamps), **Stop and clean up**.
-- Audit entries for start and stop. Starting is refused when the restaurant has no branch or no available product (clear message).
+- `restaurants.test_mode_started_at`, `test_mode_branch_id`, `test_mode_last_order_at` (nullable; on when `test_mode_started_at` is set).
+- `customers.is_test`, `orders.is_test` (default false). Everything else of a test order is found through the order or the test guest.
+- **Reset on off**, in one transaction per batch, children first: ratings, loyalty ledger and stamp entries of test guests, payments, status history, items, orders, wallet rewards, stamp cards, test guests; then the three restaurant columns are cleared. Real rows are never touched (every delete is scoped by restaurant and `is_test`).
 
-Workspace and screens: a slim amber ribbon "Test mode · ends 14:30 · fake orders are tagged TEST" in both languages.
+## 6. Engine
 
-## 6. Safety rails
+- Scheduler entry `test-mode:tick` every minute (`withoutOverlapping`, `onOneServer`). For each restaurant with test mode on: if its branch is open and 5 minutes passed since `test_mode_last_order_at`, place one test order; then move every test order that is due for its next step.
+- The **Test mode operator** (`Operator::testMode($restaurantId)`, actor type `system`) carries only the kitchen, pickup and payment permissions and only for that restaurant.
+- Any failure is logged and skipped for that order; the tick never stops the restaurant's real work.
 
-- Only one active run per restaurant; global cap of 3 active runs on the platform.
-- The tick never creates more than 5 arrivals per branch per minute, whatever the maths says.
-- A test order can never be refunded to a real card, invoiced, or counted in billing usage.
-- Turning a restaurant's test mode off is always possible, even if the simulator errored.
-- Scheduler-down tolerance: an expired run found by any tick is ended and wiped.
+## 7. Guards (nothing leaves the system)
 
-## 7. Components
+- `Messenger`, mail and web push: skip test guests at one choke point.
+- Webhooks and the public API: skip test orders.
+- An architecture test fails if these guards are bypassed.
 
-- `App\Domain\Testing\TestMode` (start / stop / active / expire) + `RestaurantTestMode` model + migration.
-- `App\Domain\Testing\Simulator` (tick for one restaurant) with small, separately testable parts: `Arrivals` (rate × hour weight, seeded randomness), `GuestPool`, `OrderMaker` (valid lines and modifiers), `Stagehand` (auto-advance with stage delays), `PagerPlayer`, `StampPlayer`.
-- Command `test-mode:tick` scheduled every minute (`withoutOverlapping`), and `WipeTestData` job.
-- `is_test` columns, the `withoutTestData()` scope and the guard test; message/webhook/payment choke-point guards.
-- Admin card (Filament), ribbon component, TEST tags on tickets and orders, lang ar/en.
+## 8. What people see
 
-## 8. Testing
+- **Admin client page:** Test mode card: Off → branch picker + "Start test mode (a test order every 5 minutes)"; On → started at, branch, test orders so far, "Stop and delete test data" with a confirmation listing what will be deleted.
+- **Workspace and every operations screen:** a slim amber ribbon: "Test mode is on · a test order every 5 minutes · tagged TEST".
+- **Tickets, order lists, guest pages:** a TEST tag on every test order and test guest.
+- Arabic and English everywhere.
 
-- Unit: arrival rates by pace and hour (seeded), stage delays, guest pool, valid order lines.
-- Feature: start/stop/expiry with audit; a tick creates orders, pager tickets and stamp requests through the real actions; auto-advance only when nobody acted; staff action resets the clock; nothing sent (Messenger, mail, push, webhooks faked and asserted untouched); test data absent from reports, CRM, billing usage, exports, API; wipe removes every test row and nothing else; cross-tenant isolation; ar/en.
-- Browser: Tea Time-like local restaurant in test mode, Pass board and kitchen screen filling live, ribbon in both languages, stop wipes everything.
+## 9. Tests
 
-## 9. Out of scope
+- Start/stop with audit; stop deletes every test row and no real row (seeded real orders, guests, loyalty, payments survive); cross-tenant isolation.
+- Tick: one order per 5 minutes while open, none while closed, no catch-up burst; each step at its time through the real actions (status history shows the system actor); staff action first → the automation does not repeat or skip a step.
+- Recorded: a completed test order counts in today's sales on the dashboard and boards.
+- Guards: no message, mail, push or webhook for test guests/orders; the public API does not list them.
+- Browser: Tea Time-like local restaurant, test mode on, orders moving across kitchen, window and Pass board in Arabic and English; switching off empties them.
 
-Simulating payments failures and refunds, multi-restaurant runs started together, owner-started test mode, and a "replay a recorded day" mode.
+## 10. Out of scope
 
-## 10. Depends on
-
-- The scheduler cron fix on production (the simulator runs from the scheduler).
-- Realtime on production is optional: screens already refresh every 10–20 s.
+Ready Call and Rewards simulations (they still react to test orders through the real loyalty flow), several branches at once, and the daily statement page itself (Reports phase).
