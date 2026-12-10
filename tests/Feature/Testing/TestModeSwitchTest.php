@@ -5,6 +5,7 @@ use App\Domain\Access\Models\PlatformRole;
 use App\Domain\Customers\Models\Customer;
 use App\Domain\Menu\Models\Product;
 use App\Domain\Ordering\Models\Order;
+use App\Domain\Services\Enums\Service;
 use App\Domain\Testing\TestMode;
 use App\Filament\Admin\Resources\Restaurants\Pages\ViewRestaurant;
 use App\Models\User;
@@ -109,4 +110,31 @@ it('offers start and stop on the client page to platform staff who manage client
     $this->actingAs($viewer);
     Livewire::test(ViewRestaurant::class, ['record' => $restaurant->getRouteKey()])
         ->assertActionHidden('startTestMode');
+});
+
+it('shows the test mode ribbon on the workspace and the screens only while it is on', function (string $locale) {
+    $branch = passBranch();
+    Product::factory()->create(['restaurant_id' => $branch->restaurant_id, 'is_available' => true]);
+    $restaurant = $branch->restaurant;
+    $owner = ownerOf($restaurant);
+    $ribbon = __('testing.ribbon', ['minutes' => TestMode::EVERY_MINUTES], $locale);
+
+    $this->actingAs($owner)->withSession(['locale' => $locale])->get('/app/'.$restaurant->slug)->assertOk()->assertDontSee($ribbon);
+
+    app(TestMode::class)->start($restaurant, $branch, User::factory()->superAdmin()->create());
+    testModeOrder($branch);
+
+    $this->actingAs($owner)->withSession(['locale' => $locale])->get('/app/'.$restaurant->slug)->assertOk()->assertSee($ribbon);
+    $this->actingAs($owner)->withSession(['locale' => $locale])->get(route('ops.screen', [$restaurant, $branch->code, 'kitchen']))
+        ->assertOk()
+        ->assertSee($ribbon)
+        ->assertSee(__('testing.tag', [], $locale));
+})->with(['en', 'ar']);
+
+it('refuses to start for a restaurant without the Drive-Thru service', function () {
+    $branch = passBranch(restaurant(slug: 'pager-only', services: [Service::ReadyCall]));
+    Product::factory()->create(['restaurant_id' => $branch->restaurant_id, 'is_available' => true]);
+
+    expect(fn () => app(TestMode::class)->start($branch->restaurant, $branch, User::factory()->superAdmin()->create()))
+        ->toThrow(DomainException::class, __('testing.errors.no_drive_thru'));
 });

@@ -9,6 +9,7 @@ use App\Domain\Ordering\Enums\PaymentStatus;
 use App\Domain\Ordering\Models\Order;
 use App\Domain\Ordering\Operations\Operator;
 use App\Domain\Ordering\Operations\OrderDesk;
+use App\Domain\Services\Models\RestaurantService;
 use App\Domain\Tenancy\Models\Restaurant;
 use App\Domain\Testing\TestMode;
 use App\Models\User;
@@ -134,4 +135,13 @@ it('keeps each restaurant to its own test orders, and leaves others alone', func
         ->and(testOrders($two))->toHaveCount(1)
         ->and(Order::withoutTenancy()->where('restaurant_id', $off->restaurant_id)->where('is_test', true)->count())->toBe(0)
         ->and($real->fresh()->status)->toBe(OrderStatus::Received);
+});
+
+it('pauses when the restaurant\'s Drive-Thru service is switched off', function () {
+    $branch = tickBranch();
+    RestaurantService::withoutTenancy()->where('restaurant_id', $branch->restaurant_id)->where('service', 'drive_thru')->update(['status' => 'ended']);
+
+    tickAt('2026-12-10 08:00:30');
+
+    expect(testOrders($branch))->toHaveCount(0);
 });

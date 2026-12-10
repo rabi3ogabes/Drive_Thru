@@ -2,6 +2,18 @@
 
 All notable changes per phase. Newest first.
 
+## 2026-12-10: Test mode
+
+### Built
+- **Test mode, switched by the platform team** on the client page in `/admin` (choose the branch; switching off shows what will be deleted and asks to confirm; both are logged).
+- **A test order every 5 minutes while the branch is open:** a test guest orders 1–3 real menu items with valid options, pay at pickup, with a car. It moves through every real step: preparing after 1 minute, ready after the branch's prep time, the car arrives, cash is collected and the order is handed over (about 10 minutes in all); one in three leaves a 4–5 star rating. Staff can take any step themselves; the automation carries on from there. No catch-up burst after downtime.
+- **Recorded in the day** like real orders (today's sales and orders, boards, TV, history, payments), each tagged **TEST**; a "Test mode is on" ribbon on the workspace and every screen (Arabic and English).
+- **Switching off resets the restaurant:** every test order and test guest is deleted with everything they produced (payments, history, loyalty, ratings); real data is untouched.
+- **Nothing leaves the system:** no WhatsApp/SMS, web push, POS push, webhooks (orders, payments, refunds) for test guests and orders, and the public API never lists them. Test guests' numbers (+974 1000 91xx) cannot exist in Qatar.
+
+### Verified
+- New tests for the switch and reset (real data survives), the guards, and the automation with time travel (pace, closed hours, long gaps, full journey by the system actor, staff stepping in, today's sales, isolation between restaurants); ribbon and TEST tags in both languages. Full suite, Pint, Larastan 0, build; browser check.
+
 ## 2026-11-24: Safeguards: request-form spam and a billing switch
 
 ### Fixed

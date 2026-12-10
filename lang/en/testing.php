@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 return [
+    'tag' => 'TEST',
+    'ribbon' => 'Test mode is on · a test order every :minutes minutes · tagged TEST',
     'guest_prefix' => 'Test ·',
     'guests' => ['Noora', 'Faisal', 'Mariam', 'Khalid', 'Aisha', 'Omar', 'Hessa', 'Jassim', 'Latifa', 'Hamad', 'Sara', 'Ali'],
     'actions' => [
@@ -23,6 +25,7 @@ return [
         'stopped' => 'Test mode is off. :orders test orders were deleted.',
     ],
     'errors' => [
+        'no_drive_thru' => 'Test mode places Drive-Thru orders: switch the Drive-Thru service on for this client first.',
         'branch' => 'Choose a branch of this restaurant.',
         'no_products' => 'Add at least one available menu item before starting test mode.',
     ],

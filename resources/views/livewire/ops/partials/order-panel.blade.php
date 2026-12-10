@@ -16,7 +16,7 @@
            x-init="matchMedia('(prefers-reduced-motion: reduce)').matches || $el.animate([{ transform: 'translateX(' + (document.dir === 'rtl' ? '-' : '') + '100%)' }, { transform: 'translateX(0)' }], { duration: 320, easing: 'cubic-bezier(.16,1,.3,1)' })">
         <header class="flex items-start justify-between gap-4 border-b border-white/8 p-5">
             <div>
-                <h2 id="panel-title" class="text-3xl font-semibold tabular-nums">{{ $order->displayNumber() }}</h2>
+                <h2 id="panel-title" class="text-3xl font-semibold tabular-nums">{{ $order->displayNumber() }} <x-testing.tag :order="$order" /></h2>
                 <p class="mt-1 text-white/60">{{ $order->status->getLabel() }} · <span class="tabular-nums">{{ $order->placed_at?->setTimezone($tz)->format('H:i') }}</span> · <span class="font-mono tracking-wider">{{ $order->short_code }}</span></p>
             </div>
             <button type="button" wire:click="select(null)" class="grid size-14 place-items-center rounded-2xl bg-white/6 ring-1 ring-white/10" aria-label="{{ __('ops.actions.close') }}">

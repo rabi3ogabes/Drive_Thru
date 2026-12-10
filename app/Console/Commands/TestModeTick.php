@@ -9,6 +9,7 @@ use App\Domain\Branches\Enums\BranchState;
 use App\Domain\Branches\Models\Branch;
 use App\Domain\Ordering\Enums\OrderStatus;
 use App\Domain\Ordering\Models\Order;
+use App\Domain\Services\Enums\Service;
 use App\Domain\Tenancy\Models\Restaurant;
 use App\Domain\Testing\Stagehand;
 use App\Domain\Testing\TestGuests;
@@ -46,7 +47,7 @@ final class TestModeTick extends Command
             $due = $restaurant->test_mode_last_order_at === null
                 || $restaurant->test_mode_last_order_at->addMinutes(TestMode::EVERY_MINUTES)->lessThanOrEqualTo($now);
 
-            if ($due && in_array($schedule->state($branch), [BranchState::Open, BranchState::Busy], true)) {
+            if ($due && $restaurant->hasService(Service::DriveThru) && in_array($schedule->state($branch), [BranchState::Open, BranchState::Busy], true)) {
                 try {
                     $maker->make($branch, $guests->pick($restaurant));
                 } catch (Throwable $e) {

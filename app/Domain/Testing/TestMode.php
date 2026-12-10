@@ -8,6 +8,7 @@ use App\Domain\Branches\Models\Branch;
 use App\Domain\Customers\Models\Customer;
 use App\Domain\Menu\Models\Product;
 use App\Domain\Ordering\Models\Order;
+use App\Domain\Services\Enums\Service;
 use App\Domain\Tenancy\Models\Restaurant;
 use App\Models\User;
 use DomainException;
@@ -35,6 +36,10 @@ final class TestMode
     {
         if ($branch->restaurant_id !== $restaurant->id) {
             throw new DomainException(__('testing.errors.branch'));
+        }
+
+        if (! $restaurant->hasService(Service::DriveThru)) {
+            throw new DomainException(__('testing.errors.no_drive_thru'));
         }
 
         if (! Product::withoutTenancy()->where('restaurant_id', $restaurant->id)->where('is_available', true)->exists()) {
