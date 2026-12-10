@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Messaging;
 
+use App\Domain\Customers\Models\Customer;
 use App\Domain\Messaging\Channels\LogChannel;
 use App\Domain\Messaging\Channels\SmsAlaChannel;
 use App\Domain\Messaging\Channels\WhatsAppCloudChannel;
@@ -41,6 +42,12 @@ final class Messenger
     /** The delivery that went out, or null if no channel could take the message. */
     public function send(Message $message): ?MessageDelivery
     {
+        // Test mode: test guests never receive anything (their numbers cannot exist either).
+        if ($message->restaurantId !== null && Customer::withoutTenancy()
+            ->where('restaurant_id', $message->restaurantId)->where('phone', $message->phone)->where('is_test', true)->exists()) {
+            return null;
+        }
+
         $order = $message->channels === null ? $this->order() : array_values(array_intersect($this->order(), $message->channels));
 
         foreach ($order as $name) {

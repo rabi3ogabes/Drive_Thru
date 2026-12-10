@@ -13,6 +13,7 @@ use App\Filament\Concerns\ConfiguresPanel;
 use App\Filament\Pages\AlertPreferences;
 use App\Http\Middleware\ApplyTenantContext;
 use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\View\PanelsRenderHook;
@@ -35,6 +36,7 @@ class AppPanelProvider extends PanelProvider
                 ->tenant(Restaurant::class, slugAttribute: 'slug', ownershipRelationship: 'restaurant')
                 ->tenantMiddleware([ApplyTenantContext::class], isPersistent: true)
                 ->renderHook(PanelsRenderHook::BODY_START, fn (): string => view('filament.components.impersonation-banner')->render())
+                ->renderHook(PanelsRenderHook::BODY_START, fn (): string => Blade::render('<x-testing.ribbon :restaurant="$restaurant" />', ['restaurant' => Filament::getTenant()]))
                 ->renderHook(PanelsRenderHook::CONTENT_START, fn (): string => Blade::render('<livewire:workspace-notices />'))
                 ->renderHook(PanelsRenderHook::BODY_END, fn (): string => view('filament.components.live-alerts')->render())
                 ->renderHook(PanelsRenderHook::PAGE_HEADER_ACTIONS_AFTER, fn (array $scopes): string => Guide::helpButton($scopes))

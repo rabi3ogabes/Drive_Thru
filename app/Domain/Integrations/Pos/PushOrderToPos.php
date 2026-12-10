@@ -37,7 +37,7 @@ final class PushOrderToPos implements ShouldQueue
     {
         $order = Order::withoutTenancy()->find($this->orderId);
 
-        if ($order === null || $order->pos_reference !== null || $order->pos_synced_at !== null) {
+        if ($order === null || $order->is_test || $order->pos_reference !== null || $order->pos_synced_at !== null) {
             return;
         }
 

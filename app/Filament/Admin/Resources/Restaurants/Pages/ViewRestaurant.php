@@ -6,6 +6,7 @@ namespace App\Filament\Admin\Resources\Restaurants\Pages;
 
 use App\Domain\Tenancy\Models\Restaurant;
 use App\Filament\Admin\Actions\ClientActions;
+use App\Filament\Admin\Actions\TestModeActions;
 use App\Filament\Admin\Resources\Restaurants\RestaurantResource;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
@@ -46,6 +47,8 @@ class ViewRestaurant extends ViewRecord
     {
         return [
             ClientActions::viewAsOwner(),
+            TestModeActions::start(),
+            TestModeActions::stop(),
             EditAction::make(),
             ActionGroup::make([
                 ClientActions::changePlan(),

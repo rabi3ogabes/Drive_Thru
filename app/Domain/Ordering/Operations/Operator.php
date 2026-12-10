@@ -94,6 +94,22 @@ final readonly class Operator
         );
     }
 
+    /**
+     * Test mode's automatic staff member: it runs the kitchen and the window of
+     * one restaurant for its test orders, and is recorded as the system.
+     */
+    public static function testMode(int $restaurantId): self
+    {
+        return new self(
+            TransitionOrder::SYSTEM,
+            0,
+            $restaurantId,
+            null,
+            [RestaurantPermission::ViewOrders, RestaurantPermission::OperateOrders, RestaurantPermission::OperateKitchen, RestaurantPermission::OperatePickup, RestaurantPermission::CollectPayments],
+            false,
+        );
+    }
+
     public static function device(Device $device): self
     {
         $permissions = match ($device->kind) {

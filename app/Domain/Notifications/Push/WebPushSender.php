@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Notifications\Push;
 
+use App\Domain\Customers\Models\Customer;
 use App\Domain\Integrations\Models\ProviderCall;
 use App\Domain\Notifications\Models\PushSubscription;
 use Illuminate\Database\Eloquent\Model;
@@ -24,6 +25,10 @@ final class WebPushSender
 
     public function hasSubscribers(Model $subscriber): bool
     {
+        if (self::isTestGuest($subscriber)) {
+            return false;
+        }
+
         return PushSubscription::query()->where('subscriber_type', $subscriber->getMorphClass())->where('subscriber_id', $subscriber->getKey())->exists();
     }
 
@@ -33,7 +38,7 @@ final class WebPushSender
      */
     public function send(Model $subscriber, array $payload, ?int $restaurantId = null): int
     {
-        if (! $this->transport->configured()) {
+        if (! $this->transport->configured() || self::isTestGuest($subscriber)) {
             return 0;
         }
 
@@ -70,5 +75,11 @@ final class WebPushSender
         }
 
         return $sent;
+    }
+
+    /** Test mode: test guests never receive anything. */
+    private static function isTestGuest(Model $subscriber): bool
+    {
+        return $subscriber instanceof Customer && $subscriber->is_test;
     }
 }

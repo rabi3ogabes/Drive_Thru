@@ -23,6 +23,8 @@
      x-on:live-status="live = $event.detail.state"
      class="relative flex min-h-dvh flex-col">
 
+    <x-testing.ribbon :restaurant="$restaurant" />
+
     <header class="sticky top-0 z-30 flex items-center gap-4 border-b border-white/6 bg-ink-950/90 px-4 py-3 backdrop-blur-xl sm:px-6">
         <div class="flex min-w-0 flex-1 items-center gap-3">
             @if ($logo = $branch?->logoUrl() ?? $restaurant->getFilamentAvatarUrl())

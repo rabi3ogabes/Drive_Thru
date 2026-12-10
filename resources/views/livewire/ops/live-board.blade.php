@@ -69,7 +69,7 @@
                         @foreach ($open as $order)
                             <span class="inline-flex items-center gap-2">
                                 <span @class(['size-2 rounded-full', 'bg-status-new' => $order->status === OrderStatus::Received, 'bg-status-progress' => $order->status === OrderStatus::Preparing, 'bg-status-ready' => $order->status === OrderStatus::Ready, 'bg-white/40' => ! $order->status->isActive()])></span>
-                                <span class="font-semibold tabular-nums text-white">{{ $order->displayNumber() }}</span>
+                                <span class="font-semibold tabular-nums text-white">{{ $order->displayNumber() }}</span> <x-testing.tag :order="$order" />
                                 {{ $order->status->getLabel() }} · {{ $order->customer?->firstName() ?? '—' }}
                                 · <span class="tabular-nums">{{ __('ops.minutes_short', ['count' => (int) ($order->received_at ?? $order->placed_at)?->diffInMinutes(now())]) }}</span>
                             </span>
@@ -105,7 +105,7 @@
                                             'ops-glow-progress' => $order->status === OrderStatus::Preparing,
                                             'ops-glow-overdue' => in_array($order->id, $delayedIds, true)])>
                                 <div class="flex items-start justify-between gap-2">
-                                    <span class="text-2xl font-semibold tabular-nums">{{ $order->displayNumber() }}</span>
+                                    <span class="text-2xl font-semibold tabular-nums">{{ $order->displayNumber() }}</span> <x-testing.tag :order="$order" />
                                     <span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ $statusTone[$order->status->value] }}">{{ $order->status->getLabel() }}</span>
                                 </div>
                                 <p class="mt-2 truncate text-white/70">{{ $order->customer?->firstName() ?? '—' }} · <bdi>{{ $order->vehicle['label'] ?? '—' }}</bdi></p>

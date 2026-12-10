@@ -24,7 +24,7 @@
 
     <header class="flex items-start justify-between gap-3">
         <div class="min-w-0">
-            <p class="text-3xl font-semibold leading-none tracking-tight tabular-nums">{{ $order->displayNumber() }}</p>
+            <p class="text-3xl font-semibold leading-none tracking-tight tabular-nums">{{ $order->displayNumber() }} <x-testing.tag :order="$order" /></p>
             <p class="mt-1.5 flex flex-wrap items-center gap-1.5 text-sm text-white/60">
                 @if ($order->lane)<span class="rounded-full bg-white/8 px-2 py-0.5">{{ $order->lane->name }}</span>@endif
                 @if ($vehicle)<bdi class="truncate">{{ $vehicle['label'] ?? $vehicle['plate'] ?? '' }}</bdi>@endif

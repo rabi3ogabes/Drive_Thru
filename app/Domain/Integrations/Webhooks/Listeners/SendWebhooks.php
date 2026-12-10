@@ -43,7 +43,8 @@ final class SendWebhooks implements ShouldQueue, ShouldQueueAfterCommit
      */
     private function order(Order $order, WebhookEvent $event, array $extra): void
     {
-        if (! $this->wanted($order->restaurant_id)) {
+        // Test mode: test orders never leave the system.
+        if ($order->is_test || ! $this->wanted($order->restaurant_id)) {
             return;
         }
 
@@ -62,6 +63,10 @@ final class SendWebhooks implements ShouldQueue, ShouldQueueAfterCommit
 
         $order = Order::withoutTenancy()->find($payment->order_id);
 
+        if ($order?->is_test) {
+            return;
+        }
+
         $this->dispatch->handle($payment->restaurant_id, $event, [
             'payment' => $this->paymentData($payment),
             'order' => $order === null ? null : OrderPayload::from($order),
@@ -75,6 +80,10 @@ final class SendWebhooks implements ShouldQueue, ShouldQueueAfterCommit
         }
 
         $payment = Payment::withoutTenancy()->find($refund->payment_id);
+
+        if ($payment !== null && Order::withoutTenancy()->whereKey($payment->order_id)->where('is_test', true)->exists()) {
+            return;
+        }
 
         $this->dispatch->handle($refund->restaurant_id, WebhookEvent::PaymentRefunded, [
             'refund' => [

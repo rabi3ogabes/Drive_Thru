@@ -64,7 +64,7 @@
                     <article class="rounded-[2rem] bg-white/[0.06] p-5 ring-1 ring-white/12" wire:key="current-{{ $current->id }}" aria-live="polite">
                         <div class="flex flex-wrap items-start justify-between gap-3">
                             <div>
-                                <p class="text-4xl font-semibold tabular-nums">{{ $current->displayNumber() }}</p>
+                                <p class="text-4xl font-semibold tabular-nums">{{ $current->displayNumber() }} <x-testing.tag :order="$current" /></p>
                                 <p class="mt-1 text-lg text-white/70">{{ $current->customer?->firstName() ?? '—' }} · <bdi>{{ $current->vehicle['label'] ?? '—' }}</bdi></p>
                             </div>
                             <button type="button" wire:click="clear" class="min-h-12 rounded-xl bg-white/8 px-4 font-medium">{{ __('ops.actions.close') }}</button>
@@ -124,7 +124,7 @@
                     @forelse ($arrived as $order)
                         <button type="button" wire:key="arr-{{ $order->id }}" wire:click="open({{ $order->id }})"
                                 @class(['mb-2 flex min-h-20 w-full items-center gap-4 rounded-3xl bg-white/[0.045] px-5 text-start ring-1 ring-white/8 transition hover:bg-white/[0.08]', 'ops-glow-overdue' => $order->arrived_at->addMinutes(\App\Domain\Ordering\BranchPulse::ARRIVED_WAIT_MINUTES)->isPast()])>
-                            <span class="text-2xl font-semibold tabular-nums">{{ $order->displayNumber() }}</span>
+                            <span class="text-2xl font-semibold tabular-nums">{{ $order->displayNumber() }}</span> <x-testing.tag :order="$order" />
                             <span class="min-w-0 flex-1">
                                 <bdi class="block truncate text-lg">{{ $order->vehicle['label'] ?? '—' }}</bdi>
                                 <span class="text-sm text-white/55">{{ $order->lane?->name ?? __('ops.pickup.any_lane') }} · {{ $order->status->getLabel() }}</span>

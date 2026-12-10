@@ -36,6 +36,9 @@ Schedule::command('crm:segments')->dailyAt('04:00')->timezone('Asia/Qatar')->wit
 // Campaigns: start due ones and send the next slice (30 a minute per restaurant, never in quiet hours).
 Schedule::command('campaigns:send')->everyMinute()->withoutOverlapping()->onOneServer();
 
+// Test mode: a test order every 5 minutes for restaurants the platform team put in test mode.
+Schedule::command('test-mode:tick')->everyMinute()->withoutOverlapping(10)->onOneServer();
+
 Schedule::command('pager:expire')->everyFifteenMinutes()->withoutOverlapping()->onOneServer();
 
 Schedule::command('model:prune')->daily();

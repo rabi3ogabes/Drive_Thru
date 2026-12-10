@@ -12,6 +12,7 @@
         <span class="pass-ticket-paper">
         <span class="pass-ticket-head">
             <span class="pass-ticket-number" dir="ltr">{{ $ticket['number'] }}</span>
+            @if ($ticket['test'] ?? false)<span class="rounded-full bg-status-progress px-1.5 py-0.5 text-[0.625rem] font-bold leading-none text-ink-950">{{ __('testing.tag') }}</span>@endif
             @if ($ticket['arrived'])
                 <span class="pass-ticket-car" title="{{ __('ops.pass.car_here') }}">
                     <svg class="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 13.5h12M5.5 13.5V16m9-2.5V16M3.5 13.5l1.4-4.6A2 2 0 0 1 6.8 7.5h6.4a2 2 0 0 1 1.9 1.4l1.4 4.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.5" cy="11.5" r=".6" fill="currentColor"/><circle cx="13.5" cy="11.5" r=".6" fill="currentColor"/></svg>

@@ -170,6 +170,7 @@ final class PassSnapshot
             'car' => $vehicle === [] ? null : implode(' · ', array_filter([trim(($vehicle['color'] ?? '').' '.($vehicle['make'] ?? '').' '.($vehicle['model'] ?? '')), $vehicle['plate'] ?? null])),
             'lane' => $order->lane?->name,
             'arrived' => $order->arrived_at !== null,
+            'test' => $order->is_test,
             'payment' => $order->payment_status->getLabel(),
             'notes' => filled($order->notes) ? (string) $order->notes : null,
             'items' => $items->values()->map(fn (OrderItem $item): array => [

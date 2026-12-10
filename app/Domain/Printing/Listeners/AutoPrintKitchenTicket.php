@@ -14,7 +14,7 @@ final class AutoPrintKitchenTicket
 {
     public function handle(OrderStatusChanged $event): void
     {
-        if ($event->to !== OrderStatus::Received) {
+        if ($event->to !== OrderStatus::Received || $event->order->is_test) {
             return;
         }
 
