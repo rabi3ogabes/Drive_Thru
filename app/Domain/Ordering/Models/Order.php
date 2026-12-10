@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * order is placed and never trusted from the browser. The status is only
  * changed through `TransitionOrder`.
  *
+ * @property bool $is_test
  * @property int $id
  * @property int $restaurant_id
  * @property int $branch_id
@@ -103,6 +104,7 @@ class Order extends Model
 
     /** @var array<string, mixed> */
     protected $attributes = [
+        'is_test' => false,
         'lane_id' => null,
         'payment_status' => 'unpaid',
         'discount_minor' => 0,
@@ -147,6 +149,7 @@ class Order extends Model
     {
         return [
             'status' => OrderStatus::class,
+            'is_test' => 'boolean',
             'payment_status' => PaymentStatus::class,
             'payment_method' => PaymentMethod::class,
             'timing' => OrderTiming::class,

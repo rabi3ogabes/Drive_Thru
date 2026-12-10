@@ -25,6 +25,7 @@ use Illuminate\Support\Str;
  * A guest of one restaurant, known by phone number. The same phone at
  * another restaurant is a different customer: no data is shared.
  *
+ * @property bool $is_test
  * @property int $id
  * @property int $restaurant_id
  * @property string $phone E.164, e.g. +97455551234
@@ -59,6 +60,7 @@ class Customer extends Model
 
     /** @var array<string, mixed> */
     protected $attributes = [
+        'is_test' => false,
         'name' => null,
         'referral_code' => null,
         'birthday' => null,
@@ -86,6 +88,7 @@ class Customer extends Model
     {
         return [
             'birthday' => 'immutable_date',
+            'is_test' => 'boolean',
             'orders_count' => 'integer',
             'total_spent_minor' => 'integer',
             'points_balance' => 'integer',

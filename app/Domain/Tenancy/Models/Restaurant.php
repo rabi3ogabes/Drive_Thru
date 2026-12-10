@@ -66,6 +66,9 @@ use Spatie\Translatable\HasTranslations;
  * @property int $cancellation_window_minutes
  * @property ?array<string, mixed> $menu_layout
  * @property OpsBoardStyle $ops_board
+ * @property ?CarbonImmutable $test_mode_started_at
+ * @property ?int $test_mode_branch_id
+ * @property ?CarbonImmutable $test_mode_last_order_at
  * @property ?array<string, mixed> $settings
  * @property ?string $legal_name
  * @property ?string $contact_email
@@ -107,6 +110,9 @@ class Restaurant extends Model implements HasAvatar, HasName
         'cancellation_window_minutes' => 2,
         'quiet_hours_start' => null,
         'quiet_hours_end' => null,
+        'test_mode_started_at' => null,
+        'test_mode_branch_id' => null,
+        'test_mode_last_order_at' => null,
         'menu_layout' => null,
         'ops_board' => 'classic',
         'menu_theme' => null,
@@ -137,6 +143,8 @@ class Restaurant extends Model implements HasAvatar, HasName
             'cancellation_window_minutes' => 'integer',
             'feature_overrides' => 'array',
             'suspended_at' => 'immutable_datetime',
+            'test_mode_started_at' => 'immutable_datetime',
+            'test_mode_last_order_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
         ];
     }
