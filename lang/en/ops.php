@@ -78,6 +78,8 @@ return [
         'live' => 'Live',
         'offline' => 'Reconnecting…',
         'connecting' => 'Connecting…',
+        'polling' => 'Auto-refresh',
+        'polling_hint' => 'This screen refreshes on its own every few seconds.',
     ],
 
     'sound' => [
@@ -169,6 +171,7 @@ return [
         'view' => 'View',
         'list' => 'List',
         'box' => 'Boxes',
+        'pass' => 'Pass',
         'kpis' => 'Right now',
         'kpi' => [
             'new' => 'New',

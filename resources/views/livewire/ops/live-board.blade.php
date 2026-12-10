@@ -34,7 +34,7 @@
     <x-ops.shell :branch="$branch" :title="__('ops.screens.live')" :device-id="$deviceId" screen="live">
         <x-slot:tools>
             <div class="hidden rounded-2xl bg-white/6 p-1 ring-1 ring-white/10 md:flex" role="group" aria-label="{{ __('ops.board.view') }}">
-                @foreach (['list' => __('ops.board.list'), 'box' => __('ops.board.box')] as $key => $label)
+                @foreach (['list' => __('ops.board.list'), 'box' => __('ops.board.box'), 'pass' => __('ops.board.pass')] as $key => $label)
                     <button type="button" wire:click="$set('view', '{{ $key }}')" @class(['min-h-12 rounded-xl px-4 text-sm font-semibold', 'bg-white text-ink-950' => $view === $key, 'text-white/65' => $view !== $key]) aria-pressed="{{ $view === $key ? 'true' : 'false' }}">{{ $label }}</button>
                 @endforeach
             </div>
@@ -62,7 +62,7 @@
         </section>
 
         {{-- Ticker --}}
-        @if ($open->isNotEmpty())
+        @if ($open->isNotEmpty() && $view !== 'pass')
             <div class="mx-4 mt-4 overflow-hidden rounded-2xl bg-white/[0.03] py-2.5 ring-1 ring-white/6 sm:mx-6" aria-hidden="true">
                 <div class="flex w-max gap-8 whitespace-nowrap ps-6 text-sm text-white/70 motion-safe:animate-[ops-ticker_40s_linear_infinite] rtl:motion-safe:[animation-direction:reverse]">
                     @foreach ([1, 2] as $copy)
@@ -79,6 +79,12 @@
             </div>
         @endif
 
+        @if ($view === 'pass')
+            {{-- The kitchen pass for this branch; a ticket opens the order panel. --}}
+            <section class="pass pass-embedded mt-4" x-data="passBoard({{ now()->getTimestampMs() }})" aria-label="{{ __('ops.board.pass') }}">
+                @include('livewire.ops.partials.pass-stage', ['snapshot' => $pass['snapshot'], 'closed' => $pass['closed'], 'opensAt' => $pass['opensAt'], 'canStart' => $can['operate']])
+            </section>
+        @else
         {{-- Filters --}}
         <nav class="flex gap-2 overflow-x-auto px-4 pt-4 sm:px-6 [scrollbar-width:none]" aria-label="{{ __('ops.board.filters') }}">
             @foreach (\App\Livewire\Ops\LiveBoard::FILTERS as $key)
@@ -184,6 +190,7 @@
                 @endif
             </section>
         @endunless
+        @endif
 
         {{-- Done table --}}
         <section class="px-4 py-6 sm:px-6" aria-labelledby="done-title">

@@ -244,6 +244,8 @@
 @media (min-width: 768px) { .pass-shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 1280px) {
     .pass { min-height: calc(100dvh - 5.75rem); }
+    /* Inside the live orders page, under its figures: as tall as its content. */
+    .pass.pass-embedded { min-height: 0; }
     .pass-shelf { flex: 1; grid-template-columns: .8fr 1.2fr 1.2fr 1.1fr; }
 }
 

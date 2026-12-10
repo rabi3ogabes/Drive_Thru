@@ -16,6 +16,7 @@
         timezone: @js($restaurant->timezone),
         heartbeatUrl: @js($deviceId ? route('screen.heartbeat') : null),
         pairUrl: @js(route('screen.pair')),
+        realtime: @js(\App\Support\Realtime::enabled()),
      })"
      data-live-channel="{{ $channel ?? 'branch.'.$branch->id.'.orders' }}"
      data-live-auth="{{ $deviceId ? route('realtime.auth') : url('/broadcasting/auth') }}"
@@ -42,12 +43,13 @@
 
         <div class="flex shrink-0 items-center gap-2">
             <span class="hidden min-h-11 items-center gap-2 rounded-full px-3.5 text-sm font-medium ring-1 sm:inline-flex"
-                  :class="{ 'bg-status-ready/12 text-sage-100 ring-status-ready/30': live === 'live', 'bg-status-delayed/15 text-ice-50 ring-status-delayed/40': live === 'offline', 'bg-white/6 text-white/60 ring-white/10': live === 'connecting' }"
+                  :class="{ 'bg-status-ready/12 text-sage-100 ring-status-ready/30': live === 'live', 'bg-status-delayed/15 text-ice-50 ring-status-delayed/40': live === 'offline', 'bg-status-progress/14 text-brass-100 ring-status-progress/35': live === 'connecting', 'bg-ice-400/12 text-ice-100 ring-ice-300/25': live === 'polling' }"
                   role="status">
-                <span class="size-2 rounded-full" :class="{ 'bg-status-ready': live === 'live', 'bg-status-delayed animate-pulse': live === 'offline', 'bg-white/40 animate-pulse': live === 'connecting' }"></span>
+                <span class="size-2 rounded-full" :class="{ 'bg-status-ready': live === 'live', 'bg-status-delayed animate-pulse': live === 'offline', 'bg-status-progress animate-pulse': live === 'connecting', 'bg-ice-300': live === 'polling' }"></span>
                 <span x-show="live === 'live'">{{ __('ops.live.live') }}</span>
                 <span x-show="live === 'offline'" x-cloak>{{ __('ops.live.offline') }}</span>
                 <span x-show="live === 'connecting'" x-cloak>{{ __('ops.live.connecting') }}</span>
+                <span x-show="live === 'polling'" x-cloak title="{{ __('ops.live.polling_hint') }}">{{ __('ops.live.polling') }}</span>
             </span>
 
             <span class="hidden min-w-[4.5rem] text-center text-2xl font-semibold tabular-nums text-white/90 md:block" dir="ltr" x-text="time"></span>
