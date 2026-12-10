@@ -39,7 +39,7 @@ final class OrdersController
             explode(',', (string) ($data['status'] ?? '')),
         )));
 
-        $orders = Order::query()
+        $orders = Order::query()->where('is_test', false)
             ->with(['branch', 'items', 'lane', 'customer'])
             ->when($statuses !== [], fn ($query) => $query->whereIn('status', $statuses))
             ->when(filled($data['branch'] ?? null), fn ($query) => $query->whereHas('branch', fn ($branch) => $branch->where('code', $data['branch'])))
@@ -55,7 +55,7 @@ final class OrdersController
 
     public function show(int $order): JsonResponse
     {
-        return response()->json(['data' => OrderPayload::from(Order::query()->findOrFail($order))]);
+        return response()->json(['data' => OrderPayload::from(Order::query()->where('is_test', false)->findOrFail($order))]);
     }
 
     public function status(Request $request, int $order, OrderDesk $desk): JsonResponse
@@ -65,7 +65,7 @@ final class OrdersController
             'reason' => ['required_if:status,cancelled', 'nullable', 'string', 'min:2', 'max:200'],
         ]);
 
-        $model = Order::query()->findOrFail($order);
+        $model = Order::query()->where('is_test', false)->findOrFail($order);
         $client = $request->attributes->get('api_client');
         abort_unless($client instanceof ApiClient, 401);
         $operator = Operator::integration($client);

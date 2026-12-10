@@ -14,7 +14,8 @@ final class SendAcceptedOrdersToPos
 {
     public function handle(OrderStatusChanged $event): void
     {
-        if ($event->to !== OrderStatus::Received || $event->order->pos_synced_at !== null) {
+        // Test mode: test orders never reach the restaurant's till.
+        if ($event->to !== OrderStatus::Received || $event->order->pos_synced_at !== null || $event->order->is_test) {
             return;
         }
 
