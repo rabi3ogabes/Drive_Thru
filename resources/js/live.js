@@ -6,7 +6,8 @@
  * appears later (Livewire navigation). The element receives:
  *   - "live-update" with the broadcast payload ({ id, status, what, … });
  *     after a reconnect it gets { what: "resync" } so the page catches up;
- *   - "live-status" with { state: "connecting" | "live" | "offline" }.
+ *   - "live-status" with { state: "connecting" | "live" | "offline" | "polling" };
+ *     "polling" when no realtime server is configured (pages refresh on a timer).
  * On a person's own channel (App.Models.User.N) it also receives
  * "live-alert" with an operations alert ({ kind, critical, title, url }).
  * Pages refresh from the server on an update, so a missed message never
@@ -92,6 +93,11 @@ function subscribe(element) {
     const name = element.dataset.liveChannel;
     if (!name || element.__live) return;
     element.__live = true;
+
+    if (!env.VITE_REVERB_APP_KEY) {
+        emit(element, 'live-status', { state: 'polling' });
+        return;
+    }
 
     connect(element.dataset.liveAuth || '/broadcasting/auth');
 

@@ -42,7 +42,7 @@
 
         window.Alpine.data('opsShell', (config) => ({
             time: '',
-            live: 'connecting',
+            live: config.realtime === false ? 'polling' : 'connecting',
             sound: false,
             awake: false,
             toasts: [],

@@ -5,6 +5,7 @@ return [
         'connected' => 'Live data connected',
         'offline' => 'Reconnecting to live data…',
         'connecting' => 'Connecting to live data…',
+        'polling' => 'Refreshing automatically',
         'orders_24h' => 'Orders (24 h)',
         'in_progress' => 'In progress',
         'restaurants' => 'Restaurants ordering',

@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace App\Livewire\Ops;
 
 use App\Domain\Access\Enums\RestaurantPermission as P;
+use App\Domain\Branches\BranchSchedule;
+use App\Domain\Branches\Enums\BranchState;
+use App\Domain\Branches\Models\Branch;
 use App\Domain\Ordering\BranchPulse;
 use App\Domain\Ordering\Enums\OrderStatus;
 use App\Domain\Ordering\Models\Order;
+use App\Domain\Ordering\PassSnapshot;
 use App\Livewire\Ops\Concerns\OpsScreen;
 use App\Support\Lang;
 use Carbon\CarbonImmutable;
@@ -30,6 +34,8 @@ class LiveBoard extends Component
     public const FILTERS = ['all', 'new', 'preparing', 'ready', 'delayed', 'scheduled', 'completed', 'cancelled'];
 
     public const RANGES = ['today', 'yesterday', 'week', 'month', 'day'];
+
+    public const VIEWS = ['list', 'box', 'pass'];
 
     #[Url(except: 'all')]
     public string $filter = 'all';
@@ -60,7 +66,7 @@ class LiveBoard extends Component
         if ($property === 'filter' && ! in_array($this->filter, self::FILTERS, true)) {
             $this->filter = 'all';
         }
-        if ($property === 'view' && ! in_array($this->view, ['list', 'box'], true)) {
+        if ($property === 'view' && ! in_array($this->view, self::VIEWS, true)) {
             $this->view = 'list';
         }
         if ($property === 'range' && ! in_array($this->range, self::RANGES, true)) {
@@ -80,6 +86,20 @@ class LiveBoard extends Component
     {
         $order = $this->order($orderId);
         $this->attempt(fn () => $this->desk()->advance($this->operator(), $order), Lang::text('ops.board.updated', ['number' => $order->displayNumber()]));
+    }
+
+    /** From the pass: received → preparing only. Never moves an order that has already started. */
+    public function start(int $orderId): void
+    {
+        $order = $this->order($orderId);
+
+        if ($order->status !== OrderStatus::Received) {
+            $this->dispatch('ops-toast', message: Lang::text('ops.pass.already_started', ['number' => $order->displayNumber()]), tone: 'error');
+
+            return;
+        }
+
+        $this->attempt(fn () => $this->desk()->advance($this->operator(), $order), Lang::text('ops.pass.started', ['number' => $order->displayNumber()]));
     }
 
     public function collect(int $orderId, string $tender): void
@@ -137,6 +157,10 @@ class LiveBoard extends Component
 
     public function render(): View
     {
+        if (! in_array($this->view, self::VIEWS, true)) {
+            $this->view = 'list';
+        }
+
         $branch = $this->branch();
         $tz = $branch->restaurant->timezone;
         $operator = $this->operator();
@@ -193,6 +217,7 @@ class LiveBoard extends Component
                 'contacts' => $operator->can(P::ViewCustomerContacts),
             ],
             'lanes' => $branch->lanes->where('is_active', true)->values(),
+            'pass' => $this->view === 'pass' ? $this->pass($branch) : null,
         ]);
     }
 
@@ -222,5 +247,23 @@ class LiveBoard extends Component
             ->where('status', $status->value)
             ->whereBetween($column, [$from->utc(), $to->utc()])
             ->latest($column);
+    }
+
+    /**
+     * What the pass view needs: the branch's snapshot and whether it is open.
+     *
+     * @return array{snapshot: array<string, mixed>, closed: bool, opensAt: ?CarbonImmutable}
+     */
+    private function pass(Branch $branch): array
+    {
+        $schedule = app(BranchSchedule::class);
+        $state = $schedule->state($branch);
+        $closed = ! in_array($state, [BranchState::Open, BranchState::Busy], true);
+
+        return [
+            'snapshot' => app(PassSnapshot::class)->of($branch),
+            'closed' => $closed,
+            'opensAt' => $closed ? $schedule->nextOpening($branch) : null,
+        ];
     }
 }

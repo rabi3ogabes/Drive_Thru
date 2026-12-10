@@ -2,6 +2,15 @@
 
 All notable changes per phase. Newest first.
 
+## 2026-12-10: Pass view on the live orders page, honest connection pill
+
+### Built
+- **Live orders page: a third view, Pass** (List / Boxes / Pass, `?view=pass`): the branch's open orders hang as tickets on the rail by station and age live, with what to start next, station load and the selected ticket. A ticket opens the usual order panel with every action; "Start" only moves an order that has not started. The overview's Pass board and this view share one partial.
+- **Connection pill:** "Connecting…" now has its own amber colour. Without a realtime server (production today) the screens say **Auto-refresh** in calm blue instead of an endless "Connecting…", and the admin dashboard's live strip refreshes every 30 s.
+
+### Verified
+- New tests for the Pass view (renders, start once only, opens the panel, unknown view falls back) and for both pill states; full suite, Larastan 0, build; browser: Arabic desktop and phone, Start and ticket panel, both pill colours.
+
 ## 2026-12-10: Test mode
 
 ### Built
