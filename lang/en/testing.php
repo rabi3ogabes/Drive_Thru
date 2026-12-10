@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 return [
+    'guest_prefix' => 'Test ·',
+    'guests' => ['Noora', 'Faisal', 'Mariam', 'Khalid', 'Aisha', 'Omar', 'Hessa', 'Jassim', 'Latifa', 'Hamad', 'Sara', 'Ali'],
     'actions' => [
         'start' => 'Start test mode',
         'start_heading' => 'Start test mode for :restaurant',
