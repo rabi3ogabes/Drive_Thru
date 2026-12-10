@@ -2,6 +2,10 @@
 
 All notable changes per phase. Newest first.
 
+## 2026-12-10: Live orders link opens the overview
+
+- In the workspace sidebar, **Live orders** now opens the live overview (`/ops/{restaurant}/overview`) for people who see it (owners, managers of every branch). Branch staff, such as cashiers, still get their branch's live board; paired cashier screens and `/ops/{restaurant}/{branch}/live` are unchanged. Test added.
+
 ## 2026-12-10: Pass view on the live orders page, honest connection pill
 
 ### Built

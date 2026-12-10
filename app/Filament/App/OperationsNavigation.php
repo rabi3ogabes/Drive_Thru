@@ -15,7 +15,9 @@ use Filament\Navigation\NavigationItem;
 /**
  * Sidebar links from the restaurant workspace to the live operations
  * screens, shown only to people whose position allows each screen. Each opens
- * in its own window, so the workspace stays open behind the screen.
+ * in its own window, so the workspace stays open behind the screen. "Live
+ * orders" opens the overview for people who see it (owners, managers of every
+ * branch); everyone else gets their branch's live board.
  */
 final class OperationsNavigation
 {
@@ -39,7 +41,7 @@ final class OperationsNavigation
                 ->sort(0)
                 ->url(fn (): string => route('ops.overview', self::restaurant()))
                 ->openUrlInNewTab()
-                ->visible(fn (): bool => self::restaurant() !== null && self::user() !== null && app(ChannelAccess::class)->restaurantDashboard(self::user(), self::restaurant()->id)),
+                ->visible(fn (): bool => self::seesOverview()),
         ];
 
         foreach ($screens as $screen => [$icon, $sort]) {
@@ -48,12 +50,23 @@ final class OperationsNavigation
                 ->icon($icon)
                 ->group(WorkspaceNavigationGroup::Operations)
                 ->sort($sort)
-                ->url(fn (): string => route('ops.go', [self::restaurant(), $screen]))
+                // Live orders opens the overview for those who see it; branch staff get their branch board.
+                ->url(fn (): string => $screen === 'live' && self::seesOverview()
+                    ? route('ops.overview', self::restaurant())
+                    : route('ops.go', [self::restaurant(), $screen]))
                 ->openUrlInNewTab()
                 ->visible(fn (): bool => self::allowed(OpsController::SCREENS[$screen][1]));
         }
 
         return $items;
+    }
+
+    private static function seesOverview(): bool
+    {
+        $restaurant = self::restaurant();
+        $user = self::user();
+
+        return $restaurant !== null && $user !== null && app(ChannelAccess::class)->restaurantDashboard($user, $restaurant->id);
     }
 
     /**
