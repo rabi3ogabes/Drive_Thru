@@ -147,6 +147,11 @@ final class PlaceOrder
                     'points_redeemed' => $cart->pointsRedeemed,
                 ]);
 
+                if ($customer->is_test) {
+                    // Marked before anything announces the order: POS, webhooks and printers skip it.
+                    $order->forceFill(['is_test' => true])->save();
+                }
+
                 foreach ($cart->lines as $line) {
                     $this->item($order, $line);
                 }

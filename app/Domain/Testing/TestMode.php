@@ -8,6 +8,9 @@ use App\Domain\Branches\Models\Branch;
 use App\Domain\Customers\Models\Customer;
 use App\Domain\Menu\Models\Product;
 use App\Domain\Ordering\Models\Order;
+use App\Domain\Promotions\Models\Coupon;
+use App\Domain\Promotions\Models\Promotion;
+use App\Domain\Promotions\Models\Redemption;
 use App\Domain\Services\Enums\Service;
 use App\Domain\Tenancy\Models\Restaurant;
 use App\Models\User;
@@ -64,6 +67,11 @@ final class TestMode
     public function stop(Restaurant $restaurant, User $actor): array
     {
         $counts = DB::transaction(function () use ($restaurant): array {
+            // Same lock as the tick: a tick that is placing an order finishes first, the next one sees test mode off.
+            Restaurant::withoutGlobalScopes()->whereKey($restaurant->id)->lockForUpdate()->first();
+
+            $this->returnPromotionUses($restaurant);
+
             $orders = 0;
             Order::withoutTenancy()->where('restaurant_id', $restaurant->id)->where('is_test', true)
                 ->select('id')->chunkById(200, function ($chunk) use (&$orders): void {
@@ -94,5 +102,22 @@ final class TestMode
             'orders' => Order::withoutTenancy()->where('restaurant_id', $restaurant->id)->where('is_test', true)->count(),
             'guests' => Customer::withoutTenancy()->where('restaurant_id', $restaurant->id)->where('is_test', true)->count(),
         ];
+    }
+
+    /** Promotion and coupon uses taken by test orders go back, so real guests keep limited offers. */
+    private function returnPromotionUses(Restaurant $restaurant): void
+    {
+        Redemption::withoutTenancy()
+            ->where('restaurant_id', $restaurant->id)
+            ->whereNull('released_at')
+            ->whereIn('order_id', Order::withoutTenancy()->where('restaurant_id', $restaurant->id)->where('is_test', true)->select('id'))
+            ->get(['id', 'promotion_id', 'coupon_id'])
+            ->each(function (Redemption $redemption): void {
+                Promotion::withoutTenancy()->whereKey($redemption->promotion_id)->where('used_count', '>', 0)->decrement('used_count');
+
+                if ($redemption->coupon_id !== null) {
+                    Coupon::withoutTenancy()->whereKey($redemption->coupon_id)->where('used_count', '>', 0)->decrement('used_count');
+                }
+            });
     }
 }

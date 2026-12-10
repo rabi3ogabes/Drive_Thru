@@ -5,6 +5,7 @@ declare(strict_types=1);
 return [
     'tag' => 'TEST',
     'ribbon' => 'Test mode is on · a test order every :minutes minutes · tagged TEST',
+    'guest_fallback' => 'Guest',
     'guest_prefix' => 'Test ·',
     'guests' => ['Noora', 'Faisal', 'Mariam', 'Khalid', 'Aisha', 'Omar', 'Hessa', 'Jassim', 'Latifa', 'Hamad', 'Sara', 'Ali'],
     'actions' => [

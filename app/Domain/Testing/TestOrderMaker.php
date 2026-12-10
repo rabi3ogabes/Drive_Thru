@@ -7,6 +7,7 @@ namespace App\Domain\Testing;
 use App\Domain\Branches\Models\Branch;
 use App\Domain\Customers\Models\Customer;
 use App\Domain\Menu\Enums\ProductType;
+use App\Domain\Menu\Models\BranchProduct;
 use App\Domain\Menu\Models\ModifierGroup;
 use App\Domain\Menu\Models\ModifierOption;
 use App\Domain\Menu\Models\Product;
@@ -16,6 +17,7 @@ use App\Domain\Ordering\Enums\PaymentMethod;
 use App\Domain\Ordering\Exceptions\OrderRejected;
 use App\Domain\Ordering\InvalidChoice;
 use App\Domain\Ordering\Models\Order;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
@@ -42,6 +44,8 @@ final class TestOrderMaker
             ->where('restaurant_id', $branch->restaurant_id)
             ->where('is_available', true)
             ->where('type', '!=', ProductType::Combo->value)
+            // Never touch the branch's real daily stock.
+            ->whereNotIn('id', BranchProduct::withoutTenancy()->where('branch_id', $branch->id)->whereNotNull('daily_stock')->select('product_id'))
             ->inRandomOrder()
             ->limit(12)
             ->get();
@@ -69,7 +73,9 @@ final class TestOrderMaker
                     idempotencyKey: (string) Str::uuid(),
                     source: ['channel' => 'test_mode'],
                 ));
-            } catch (OrderRejected|InvalidChoice) {
+            } catch (OrderRejected|InvalidChoice $e) {
+                $reason = $e->getMessage();
+
                 continue;
             }
 
@@ -77,6 +83,8 @@ final class TestOrderMaker
 
             return $order;
         }
+
+        Log::info('Test mode found nothing it could order', ['branch' => $branch->id, 'reason' => $reason ?? 'no products']);
 
         return null;
     }
