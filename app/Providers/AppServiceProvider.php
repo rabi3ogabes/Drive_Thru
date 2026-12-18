@@ -24,6 +24,7 @@ use App\Domain\Growth\Models\Lead;
 use App\Domain\Integrations\Models\ApiClient;
 use App\Domain\Integrations\Models\WebhookEndpoint;
 use App\Domain\Integrations\Pos\SendAcceptedOrdersToPos;
+use App\Domain\Integrations\Sufra\SyncSufraPoints;
 use App\Domain\Integrations\Webhooks\Listeners\SendWebhooks;
 use App\Domain\Loyalty\Badges\AwardBadges;
 use App\Domain\Loyalty\Listeners\AwardPointsOnPickup;
@@ -179,6 +180,8 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(OrderStatusChanged::class, AwardPointsOnPickup::class);
         Event::listen(OrderStatusChanged::class, ReturnBenefitsOnCancel::class);
         Event::listen(PaymentRefunded::class, ReversePointsOnRefund::class);
+        Event::listen(OrderStatusChanged::class, SyncSufraPoints::class);
+        Event::listen(PaymentRefunded::class, [SyncSufraPoints::class, 'refunded']);
         Event::listen(OrderStatusChanged::class, RefreshGuestStats::class);
         Event::listen(OrderStatusChanged::class, AttributeCampaignOrder::class);
         Event::listen(OrderStatusChanged::class, RewardReferral::class);

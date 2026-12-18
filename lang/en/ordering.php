@@ -52,6 +52,8 @@ return [
         'capacity' => 'The kitchen is fully booked for that time. The next free time is :time.',
         'cart_changed' => 'Something in your bag changed. Please review it and try again.',
         'total_changed' => 'Your total just changed (an offer ended or a price was updated). Please check the new total and place your order again.',
+        'sufra_refused' => 'Your Sufra points couldn’t be used on this order. Turn them off to order without them.',
+        'sufra_unavailable' => 'Sufra points can’t be reached right now. Try again in a moment, or turn them off to order without them.',
         'benefit_changed' => 'Your total changed: a code, reward or points you chose can no longer be used as shown. Please check your total and try again.',
         'sold_out' => ':item just sold out. Please remove it and try again.',
         'closed' => 'The branch isn’t taking orders at that time. It opens again at :time.',

@@ -9,11 +9,17 @@ use App\Domain\Branches\Models\Branch;
 use App\Domain\Branches\Models\Lane;
 use App\Domain\Customers\Models\Customer;
 use App\Domain\Customers\Models\CustomerVehicle;
+use App\Domain\Integrations\Exceptions\ProviderUnavailable;
+use App\Domain\Integrations\Sufra\ReverseSufraPoints;
+use App\Domain\Integrations\Sufra\SufraPoints;
+use App\Domain\Integrations\Sufra\SufraRefused;
 use App\Domain\Menu\Actions\BranchStock;
 use App\Domain\Ordering\Capacity;
 use App\Domain\Ordering\CartPricer;
+use App\Domain\Ordering\Data\Adjustment;
 use App\Domain\Ordering\Data\CheckoutBenefits;
 use App\Domain\Ordering\Data\OrderRequest;
+use App\Domain\Ordering\Data\PricedCart;
 use App\Domain\Ordering\Data\PricedLine;
 use App\Domain\Ordering\Enums\OrderStatus;
 use App\Domain\Ordering\Enums\OrderTiming;
@@ -25,12 +31,16 @@ use App\Support\Sequence;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * Places an order exactly once per idempotency key (double taps and retries
  * return the same order). Inside one transaction it re-prices the cart from
  * the menu, checks the branch is taking orders at the chosen time, checks
  * kitchen capacity, uses up stock, and writes the order with frozen lines.
+ * Shared Sufra points are spent last, so nothing before them can fail after;
+ * if the order still doesn't save, they are given back.
  */
 final class PlaceOrder
 {
@@ -78,9 +88,10 @@ final class PlaceOrder
         }
 
         $prepareAt = $this->prepareAt($branch, $request);
+        $sufraSpent = null;
 
         try {
-            return DB::transaction(function () use ($request, $customer, $branch, $prepareAt): Order {
+            return DB::transaction(function () use ($request, $customer, $branch, $prepareAt, &$sufraSpent): Order {
                 // One order at a time per branch while capacity and stock are checked.
                 Branch::withoutTenancy()->whereKey($branch->id)->lockForUpdate()->first();
 
@@ -94,6 +105,7 @@ final class PlaceOrder
                     $request->benefits?->couponCode,
                     $request->benefits?->walletRewardId,
                     $request->benefits->pointsToRedeem ?? 0,
+                    $request->benefits->sufraPoints ?? 0,
                 ));
 
                 if ($cart->isEmpty() || $cart->hasProblems()) {
@@ -145,6 +157,7 @@ final class PlaceOrder
                     'idempotency_key' => $request->idempotencyKey,
                     'placed_at' => $now,
                     'points_redeemed' => $cart->pointsRedeemed,
+                    'sufra_points_redeemed' => $cart->sufraPointsRedeemed,
                 ]);
 
                 if ($customer->is_test) {
@@ -167,11 +180,61 @@ final class PlaceOrder
                     'last_seen_at' => $now,
                 ])->save();
 
+                if ($cart->sufraPointsRedeemed > 0) {
+                    // Known before the call: a timeout may still have spent them, and a reverse of nothing is harmless.
+                    $sufraSpent = 'dt-'.Str::uuid();
+                    $this->spendSufraPoints($order, $customer, $sufraSpent, $cart->sufraPointsRedeemed, $cart->subtotalMinor - $cart->discountMinor + $this->sufraDiscount($cart));
+                }
+
                 return $order;
             });
         } catch (UniqueConstraintViolationException $e) {
+            $this->giveBackSufraPoints($branch->restaurant_id, $sufraSpent);
+
             // Two identical taps raced past the first check: return the order that won.
             return $this->existing($customer, $request->idempotencyKey) ?? throw $e;
+        } catch (Throwable $e) {
+            $this->giveBackSufraPoints($branch->restaurant_id, $sufraSpent);
+
+            throw $e;
+        }
+    }
+
+    /**
+     * Spends the guest's shared points at Sufra on what was left to pay before
+     * them. Sufra has the last word: a refusal refuses the order (and the
+     * caller gives back anything spent, outside the rolled-back transaction).
+     *
+     * @throws OrderRejected
+     */
+    private function spendSufraPoints(Order $order, Customer $customer, string $ref, int $points, int $leftBefore): void
+    {
+        $sufra = SufraPoints::for($order->restaurant_id) ?? throw OrderRejected::because('benefit_changed');
+
+        try {
+            $spent = $sufra->redeem($ref, $customer->phone, $points, $leftBefore);
+        } catch (SufraRefused) {
+            throw OrderRejected::because('sufra_refused');
+        } catch (ProviderUnavailable) {
+            throw OrderRejected::because('sufra_unavailable');
+        }
+
+        if ($spent['points'] !== $points) {
+            throw OrderRejected::because('benefit_changed');
+        }
+
+        $order->forceFill(['sufra_ref' => $ref])->save();
+    }
+
+    private function sufraDiscount(PricedCart $cart): int
+    {
+        return array_sum(array_map(fn (Adjustment $a): int => $a->kind === Adjustment::SUFRA ? $a->amountMinor : 0, $cart->adjustments));
+    }
+
+    private function giveBackSufraPoints(int $restaurantId, ?string $ref): void
+    {
+        if ($ref !== null) {
+            ReverseSufraPoints::dispatch($restaurantId, $ref, 'Order not placed');
         }
     }
 

@@ -48,7 +48,8 @@ it('numbers tickets per branch per day and gives each its own private link', fun
         ->and($a->token)->not->toBe($b->token)
         ->and($a->expires_at->diffInHours($a->created_at, true))->toEqual(6.0);
 
-    $this->travelTo(now()->addDay()->setTime(8, 0));
+    // The next day where the restaurant is, whatever the hour in UTC.
+    $this->travelTo(now($lusail->restaurant->timezone)->addDay()->setTime(8, 0));
     expect($pager->create($lusail)->number)->toBe(1);
 });
 

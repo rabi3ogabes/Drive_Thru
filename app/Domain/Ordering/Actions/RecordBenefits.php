@@ -41,7 +41,8 @@ final class RecordBenefits
 
         if (($askedCoupon && ! in_array(Adjustment::COUPON, $kinds, true))
             || ($asked?->walletRewardId !== null && ! in_array(Adjustment::REWARD, $kinds, true))
-            || ($asked !== null && $asked->pointsToRedeem !== $cart->pointsRedeemed)) {
+            || ($asked !== null && $asked->pointsToRedeem !== $cart->pointsRedeemed)
+            || ($asked !== null && $asked->sufraPoints !== $cart->sufraPointsRedeemed)) {
             throw OrderRejected::because('benefit_changed');
         }
 

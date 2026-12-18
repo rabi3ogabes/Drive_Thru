@@ -18,6 +18,7 @@ return [
         'fixed_off' => 'Amount off',
         'bonus_points' => 'Bonus points',
     ],
+    'sufra_line' => ':points Sufra points',
     'points_line' => ':points points',
     'reward_errors' => [
         'not_applicable' => 'This reward doesn’t apply to this order.',

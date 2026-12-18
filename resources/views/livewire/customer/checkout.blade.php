@@ -267,7 +267,7 @@
             @endif
 
             {{-- Savings: code, wallet reward, points (all priced by the server) --}}
-            @if ($savings['codes'] || $savings['loyalty'])
+            @if ($savings['codes'] || $savings['loyalty'] || $savings['sufra'] !== null)
                 <section class="mt-6 {{ $card }}" aria-labelledby="save-title">
                     <div class="{{ $core }} space-y-4">
                         <div class="flex items-baseline justify-between gap-3">
@@ -330,6 +330,34 @@
                                     <span @class(['inline-block size-5 rounded-full bg-white shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]', 'translate-x-6 rtl:-translate-x-6' => $usePoints, 'translate-x-1 rtl:-translate-x-1' => ! $usePoints])></span>
                                 </span>
                             </button>
+                        @endif
+
+                        @if ($savings['sufra'] !== null)
+                            @php
+                                $sufra = $savings['sufra'];
+                                $sufraOn = $useSufra && $bag->sufraPointsRedeemed > 0;
+                            @endphp
+                            @if ($sufra['points'] > 0 || $useSufra)
+                                <button type="button" wire:click="toggleSufra" role="switch" aria-checked="{{ $sufraOn ? 'true' : 'false' }}"
+                                        class="flex w-full items-center justify-between gap-3 rounded-2xl bg-ivory-50 px-4 py-3 text-start ring-1 ring-ink-950/8">
+                                    <span class="min-w-0">
+                                        <span class="block text-sm font-semibold text-ink-950">{{ __('guest.savings.use_sufra', ['points' => number_format($sufra['points'])]) }}</span>
+                                        <span class="block text-xs text-ink-500">
+                                            {{ __('guest.savings.sufra_balance', ['points' => number_format($sufra['balance'])]) }}
+                                            · <span dir="ltr">−{{ Money::format($sufra['discountMinor'], $currency) }}</span>
+                                        </span>
+                                    </span>
+                                    <span @class(['relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]', 'bg-[var(--brand)]' => $sufraOn, 'bg-ink-200' => ! $sufraOn])>
+                                        <span @class(['inline-block size-5 rounded-full bg-white shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]', 'translate-x-6 rtl:-translate-x-6' => $sufraOn, 'translate-x-1 rtl:-translate-x-1' => ! $sufraOn])></span>
+                                    </span>
+                                </button>
+                            @else
+                                <p class="rounded-2xl bg-ivory-50 px-4 py-3 text-sm text-ink-600 ring-1 ring-ink-950/8">
+                                    {{ __('guest.savings.sufra_balance', ['points' => number_format($sufra['balance'])]) }}
+                                    · <span dir="ltr">{{ Money::format($sufra['valueMinor'], $currency) }}</span>
+                                    <span class="block text-xs text-ink-500">{{ __('guest.savings.sufra_not_here') }}</span>
+                                </p>
+                            @endif
                         @endif
 
                         @if ($bag->benefitError && ! $couponError)

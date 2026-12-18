@@ -9,6 +9,7 @@ use App\Domain\Integrations\Actions\SaveIntegration;
 use App\Domain\Integrations\Enums\IntegrationKind;
 use App\Domain\Integrations\Models\Integration;
 use App\Domain\Integrations\Pos\GenericPosDriver;
+use App\Domain\Integrations\Sufra\SufraPoints;
 use App\Domain\Integrations\Webhooks\SafeUrl;
 use App\Domain\Payments\GatewayResolver;
 use App\Domain\Payments\Sadad\SadadGateway;
@@ -39,8 +40,8 @@ use Illuminate\Contracts\Support\Htmlable;
 use UnitEnum;
 
 /**
- * The restaurant's own provider accounts: online payments (SADAD) and
- * kitchen printing (PrintNode). Keys are encrypted and write-only; leaving
+ * The restaurant's own provider accounts: online payments (SADAD),
+ * kitchen printing (PrintNode), the POS and the group's Sufra points. Keys are encrypted and write-only; leaving
  * a key field empty keeps the saved one.
  *
  * @property-read Schema $form
@@ -85,6 +86,7 @@ class Integrations extends Page
         $payments = $this->integration(IntegrationKind::Payments);
         $printing = $this->integration(IntegrationKind::Printing);
         $pos = $this->integration(IntegrationKind::Pos);
+        $sufra = $this->integration(IntegrationKind::Loyalty);
 
         $this->form->fill([
             'payments' => [
@@ -103,6 +105,11 @@ class Integrations extends Page
             'pos' => [
                 'enabled' => $pos->is_enabled ?? false,
                 'order_url' => $pos?->credential('order_url'),
+            ],
+            'sufra' => [
+                'enabled' => $sufra->is_enabled ?? false,
+                'url' => $sufra?->credential('url'),
+                'partner_key' => $sufra?->credential('partner_key'),
             ],
         ]);
     }
@@ -227,6 +234,42 @@ class Integrations extends Page
                                         ->action(fn () => $this->testPos()),
                                 ]),
                         ]),
+                    Tab::make(__('integrations.tabs.loyalty'))
+                        ->icon('heroicon-o-sparkles')
+                        ->schema([
+                            Section::make(__('integrations.sufra.title'))
+                                ->description(__('integrations.sufra.hint'))
+                                ->columns(['default' => 1, 'md' => 2])
+                                ->schema([
+                                    Toggle::make('sufra.enabled')->label(__('integrations.sufra.enabled'))->helperText(__('integrations.sufra.enabled_hint'))->columnSpanFull(),
+                                    TextInput::make('sufra.url')
+                                        ->label(__('integrations.sufra.url'))
+                                        ->helperText(__('integrations.sufra.url_hint'))
+                                        ->url()
+                                        ->maxLength(500)
+                                        ->requiredIf('sufra.enabled', true)
+                                        ->rule(fn () => function (string $attribute, mixed $value, Closure $fail): void {
+                                            if (filled($value) && ! app(SafeUrl::class)->allows((string) $value)) {
+                                                $fail(Lang::text('integrations.webhooks.errors.url'));
+                                            }
+                                        })
+                                        ->extraInputAttributes(['dir' => 'ltr'])
+                                        ->columnSpanFull(),
+                                    TextInput::make('sufra.partner_key')
+                                        ->label(__('integrations.sufra.partner_key'))
+                                        ->maxLength(60)
+                                        ->requiredIf('sufra.enabled', true)
+                                        ->extraInputAttributes(['dir' => 'ltr']),
+                                    $secret('sufra.secret', __('integrations.sufra.secret'), IntegrationKind::Loyalty, 'secret'),
+                                    TextEntry::make('sufra_how')->hiddenLabel()->state(__('integrations.sufra.how'))->columnSpanFull(),
+                                ])
+                                ->headerActions([
+                                    Action::make('testSufra')
+                                        ->label(__('integrations.test_connection'))
+                                        ->icon('heroicon-o-signal')
+                                        ->action(fn () => $this->testSufra()),
+                                ]),
+                        ]),
                 ]),
             ]);
     }
@@ -254,6 +297,7 @@ class Integrations extends Page
         $payments = (array) ($state['payments'] ?? []);
         $printing = (array) ($state['printing'] ?? []);
         $pos = (array) ($state['pos'] ?? []);
+        $sufra = (array) ($state['sufra'] ?? []);
         $save = app(SaveIntegration::class);
 
         if (($payments['provider'] ?? '') === SadadGateway::NAME) {
@@ -279,6 +323,12 @@ class Integrations extends Page
 
         $save->handle($restaurant, IntegrationKind::Printing, PrintNodePrinter::NAME, Integration::LIVE, (bool) ($printing['enabled'] ?? false), ['api_key' => $printing['api_key'] ?? null], [], Workspace::user());
         $save->handle($restaurant, IntegrationKind::Pos, GenericPosDriver::NAME, Integration::LIVE, (bool) ($pos['enabled'] ?? false), ['order_url' => $pos['order_url'] ?? null, 'api_key' => $pos['api_key'] ?? null], [], Workspace::user());
+
+        $save->handle($restaurant, IntegrationKind::Loyalty, SufraPoints::NAME, Integration::LIVE, (bool) ($sufra['enabled'] ?? false), [
+            'url' => $sufra['url'] ?? null,
+            'partner_key' => $sufra['partner_key'] ?? null,
+            'secret' => $sufra['secret'] ?? null,
+        ], [], Workspace::user());
 
         app(GatewayResolver::class)->forget();
         $this->mount();
@@ -306,6 +356,14 @@ class Integrations extends Page
     {
         $integration = $this->integration(IntegrationKind::Pos);
         $ok = $integration !== null && app()->make(GenericPosDriver::class, ['integration' => $integration])->verifyConnection();
+
+        $this->recordCheck($integration, $ok);
+    }
+
+    public function testSufra(): void
+    {
+        $integration = $this->integration(IntegrationKind::Loyalty);
+        $ok = $integration !== null && app()->make(SufraPoints::class, ['integration' => $integration])->verifyConnection();
 
         $this->recordCheck($integration, $ok);
     }

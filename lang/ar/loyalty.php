@@ -18,6 +18,7 @@ return [
         'fixed_off' => 'خصم مبلغ',
         'bonus_points' => 'نقاط إضافية',
     ],
+    'sufra_line' => ':points نقطة سفرة',
     'points_line' => ':points نقطة',
     'reward_errors' => [
         'not_applicable' => 'لا تنطبق هذه المكافأة على هذا الطلب.',
