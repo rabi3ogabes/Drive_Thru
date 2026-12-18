@@ -75,6 +75,10 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property ?string $pos_error
  * @property int $points_redeemed
  * @property int $points_earned
+ * @property ?string $sufra_ref the order's reference at Sufra (shared group points)
+ * @property int $sufra_points_redeemed
+ * @property int $sufra_points_earned
+ * @property ?string $sufra_error
  * @property-read Collection<int, OrderAdjustment> $adjustments
  * @property ?string $arrival_source
  * @property ?float $last_latitude
@@ -97,6 +101,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'on_the_way_at', 'arrived_at', 'arrival_source', 'location_consent_at', 'location_denied_at', 'last_latitude',
     'last_longitude', 'last_distance_m', 'last_location_at', 'approach_alerted_at', 'delay_alerted_at', 'wait_alerted_at',
     'pos_reference', 'pos_synced_at', 'pos_error', 'points_redeemed', 'points_earned',
+    'sufra_ref', 'sufra_points_redeemed', 'sufra_points_earned', 'sufra_error',
 ])]
 class Order extends Model
 {
@@ -139,6 +144,10 @@ class Order extends Model
         'pos_error' => null,
         'points_redeemed' => 0,
         'points_earned' => 0,
+        'sufra_ref' => null,
+        'sufra_points_redeemed' => 0,
+        'sufra_points_earned' => 0,
+        'sufra_error' => null,
         'arrival_source' => null,
         'last_latitude' => null,
         'last_longitude' => null,
@@ -182,6 +191,8 @@ class Order extends Model
             'pos_synced_at' => 'immutable_datetime',
             'points_redeemed' => 'integer',
             'points_earned' => 'integer',
+            'sufra_points_redeemed' => 'integer',
+            'sufra_points_earned' => 'integer',
             'last_latitude' => 'float',
             'last_longitude' => 'float',
             'last_distance_m' => 'integer',

@@ -7,6 +7,7 @@ namespace App\Domain\Ordering;
 use App\Domain\Billing\Enums\PlanFeature;
 use App\Domain\Branches\Models\Branch;
 use App\Domain\Customers\Models\Customer;
+use App\Domain\Integrations\Sufra\SufraPoints;
 use App\Domain\Loyalty\Models\LoyaltyProgram;
 use App\Domain\Loyalty\Models\Tier;
 use App\Domain\Loyalty\Models\WalletReward;
@@ -77,6 +78,12 @@ final class CartPricer
 
         $subtotal = array_sum(array_map(fn (PricedLine $l): int => $l->isValid() ? $l->totalMinor() : 0, $priced));
         $benefit = $this->benefits($branch, $priced, $subtotal, $at, $benefits);
+        $sufra = $this->sufra($branch, $benefits, $this->left($subtotal, $benefit['adjustments']));
+
+        if ($sufra !== null) {
+            $benefit['adjustments'][] = $sufra;
+        }
+
         $discount = array_sum(array_map(fn (Adjustment $a): int => $a->amountMinor, $benefit['adjustments']));
         $net = $subtotal - $discount;
         $fee = (int) round($net * $restaurant->service_fee_bp / 10_000);
@@ -95,7 +102,40 @@ final class CartPricer
             pointsRedeemed: $benefit['points'],
             pointsToEarn: $this->pointsToEarn($branch, $benefits?->customer, $net, $benefit['adjustments']),
             benefitError: $benefit['error'],
+            sufraPointsRedeemed: $sufra === null ? 0 : $sufra->sourceId,
         );
+    }
+
+    /**
+     * Shared points at Sufra, last: as many as the guest asked for, up to what
+     * Sufra allows on what is left to pay, and only from Sufra's minimum up.
+     * The number of points rides in the adjustment's source id. Sufra checks
+     * again when the order is placed.
+     */
+    private function sufra(Branch $branch, ?CheckoutBenefits $benefits, int $left): ?Adjustment
+    {
+        $customer = $benefits?->customer;
+
+        if ($customer === null || $customer->is_test || $benefits === null || $benefits->sufraPoints <= 0 || $left <= 0) {
+            return null;
+        }
+
+        $quote = SufraPoints::for($branch->restaurant_id)?->balance($customer->phone, $left);
+
+        if ($quote === null || ! $quote['member'] || $quote['currency'] !== $branch->restaurant->currency || $quote['point_value'] <= 0) {
+            return null;
+        }
+
+        $points = min($benefits->sufraPoints, $quote['max_redeem_points'], intdiv($left, $quote['point_value']));
+
+        if ($points <= 0 || $points < $quote['min_redeem_points']) {
+            return null;
+        }
+
+        return new Adjustment(Adjustment::SUFRA, $points, [
+            'en' => Lang::text('loyalty.sufra_line', ['points' => number_format($points)], 'en'),
+            'ar' => Lang::text('loyalty.sufra_line', ['points' => number_format($points)], 'ar'),
+        ], $points * $quote['point_value']);
     }
 
     /**

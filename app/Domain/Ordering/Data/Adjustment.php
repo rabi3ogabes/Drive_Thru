@@ -18,6 +18,9 @@ final readonly class Adjustment
 
     public const POINTS = 'points';
 
+    /** The group's shared points at Sufra. */
+    public const SUFRA = 'sufra_points';
+
     /**
      * @param  array<string, string>  $label  ['en' => …, 'ar' => …]
      */

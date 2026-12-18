@@ -2,6 +2,18 @@
 
 All notable changes per phase. Newest first.
 
+## 2026-12-19: Sufra points (the group's shared points)
+
+### Built
+- **Integrations → Sufra points:** the restaurant connects to Sufra, the group's online ordering system, with the address, partner key and secret from Sufra admin (Marketing → Loyalty partners). The secret is encrypted and write-only, and a connection test is included.
+- **Earn by phone:** when a guest drives off with an order, Sufra adds shared points for what they paid for the food (after every discount, before fee and tax), at Sufra's rate and the guest's Sufra tier. A phone Sufra doesn't know yet gets a Sufra account, so the points wait for the guest's first sign-in there. Retried if Sufra is down; Sufra's refusal is kept on the order.
+- **Spend at checkout:** a signed-in guest with a Sufra balance sees "Use 500 Sufra points" with the balance and the discount. The server caps it to Sufra's limit for what is left to pay, and Sufra checks again when the order is placed: a refusal refuses the order with a clear message. Points that may already have been spent are given back if the order still doesn't save.
+- **Undo:** a cancelled or fully refunded order gives back the Sufra points it used and takes back the points it earned. A partial refund leaves the Sufra points as they are.
+- **The drive-thru's own points keep working as before.** The guest's phone goes to Sufra only (never to webhooks or the POS), and test guests and orders never reach Sufra. Every call is signed (`X-Sufra-Signature`, the same HMAC scheme as our webhooks) and carries the order's own reference, so a retry never counts twice.
+
+### Verified
+- New tests: spending within the limit with a signed redeem call, Sufra's refusal, Sufra unreachable, earning on pick-up only and once, giving back on cancel, switched-off connection and test guests, and the settings page with its connection test. Full suite, Pint, Larastan 0.
+
 ## 2026-12-10: Live orders link opens the overview
 
 - In the workspace sidebar, **Live orders** now opens the live overview (`/ops/{restaurant}/overview`) for people who see it (owners, managers of every branch). Branch staff, such as cashiers, still get their branch's live board; paired cashier screens and `/ops/{restaurant}/{branch}/live` are unchanged. Test added.

@@ -28,6 +28,7 @@ final readonly class PricedCart
         public int $pointsRedeemed = 0,
         public int $pointsToEarn = 0,
         public ?string $benefitError = null,
+        public int $sufraPointsRedeemed = 0,
     ) {}
 
     public function isEmpty(): bool

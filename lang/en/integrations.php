@@ -9,11 +9,13 @@ return [
         'payments' => 'Payments',
         'printing' => 'Printing',
         'pos' => 'POS',
+        'loyalty' => 'Sufra points',
     ],
     'tabs' => [
         'payments' => 'Online payments',
         'printing' => 'Printing',
         'pos' => 'POS',
+        'loyalty' => 'Sufra points',
     ],
     'mode' => 'Mode',
     'modes' => [
@@ -71,6 +73,17 @@ return [
         'order_url_hint' => 'The HTTPS address your POS provider gives you for receiving orders.',
         'api_key' => 'POS key',
         'other_ways' => 'Your POS can also read orders and update their status with an API key, or be told about every change with a webhook.',
+    ],
+    'sufra' => [
+        'title' => 'Sufra points: one balance across the group',
+        'hint' => 'Guests earn the group’s shared Sufra points on every drive-thru order by their phone number, and can spend them here at checkout. Your own drive-thru points keep working as they are. Only Sufra is sent the guest’s phone.',
+        'enabled' => 'Earn and spend Sufra points',
+        'enabled_hint' => 'Turn on once the address, key and secret are saved and the connection test passes.',
+        'url' => 'Sufra address (URL)',
+        'url_hint' => 'Shown in Sufra admin → Marketing → Loyalty partners when the partner is connected, e.g. https://…/api/v1/partners/loyalty',
+        'partner_key' => 'Partner key',
+        'secret' => 'Partner secret',
+        'how' => 'Points are earned when the guest drives off with the order, at the rate Sufra sets, and taken back if the order is cancelled or fully refunded.',
     ],
     'secret_once' => [
         'copy' => 'Copy',

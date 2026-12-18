@@ -12,6 +12,7 @@ use App\Domain\Crm\Consent;
 use App\Domain\Customers\Enums\VehicleType;
 use App\Domain\Customers\Models\Customer;
 use App\Domain\Customers\Models\CustomerVehicle;
+use App\Domain\Integrations\Sufra\SufraPoints;
 use App\Domain\Loyalty\Models\LoyaltyProgram;
 use App\Domain\Loyalty\Models\WalletReward;
 use App\Domain\Loyalty\PointsRedemption;
@@ -57,6 +58,9 @@ class Checkout extends Component
     use SignsInWithPhone;
 
     public const DELAYS = [10, 15, 20, 30, 45, 60];
+
+    /** "As many as allowed": the server caps it to Sufra's limit for the order. */
+    private const ALL_SUFRA_POINTS = 1_000_000_000;
 
     #[Locked]
     public int $branchId;
@@ -111,6 +115,9 @@ class Checkout extends Component
 
     #[Locked]
     public bool $usePoints = false;
+
+    /** Spend the group's shared points at Sufra (as many as this order allows). */
+    public bool $useSufra = false;
 
     /** The total on screen when the guest taps "Place order". */
     #[Locked]
@@ -259,6 +266,11 @@ class Checkout extends Component
         $this->usePoints = ! $this->usePoints && $this->customer() !== null;
     }
 
+    public function toggleSufra(): void
+    {
+        $this->useSufra = ! $this->useSufra && $this->customer() !== null;
+    }
+
     public function place(): void
     {
         $this->problem = null;
@@ -298,7 +310,7 @@ class Checkout extends Component
                 notes: trim($this->notes) === '' ? null : $this->notes,
                 source: $this->source(),
                 locale: app()->getLocale(),
-                benefits: new CheckoutBenefits($customer, $this->couponCode, $this->walletRewardId, $priced->pointsRedeemed),
+                benefits: new CheckoutBenefits($customer, $this->couponCode, $this->walletRewardId, $priced->pointsRedeemed, $priced->sufraPointsRedeemed),
                 expectedTotalMinor: $this->shownTotal,
             ));
         } catch (OrderRejected $rejected) {
@@ -372,14 +384,17 @@ class Checkout extends Component
 
     private function benefits(?Customer $customer): CheckoutBenefits
     {
-        return new CheckoutBenefits($customer, $this->couponCode, $this->walletRewardId, $this->usePoints ? (int) $customer?->points_balance : 0);
+        return new CheckoutBenefits($customer, $this->couponCode, $this->walletRewardId, $this->usePoints ? (int) $customer?->points_balance : 0, $this->useSufra ? self::ALL_SUFRA_POINTS : 0);
     }
 
     /**
      * What the guest can use here: codes (with Promotions), wallet rewards and
      * points (with an active loyalty program), and what points would take off.
      *
-     * @return array{codes: bool, loyalty: bool, wallet: Collection<int, WalletReward>, balance: int, pointsOffer: array{points: int, discountMinor: int}}
+     * Shared Sufra points show when the restaurant is connected and the guest's
+     * phone has a Sufra balance.
+     *
+     * @return array{codes: bool, loyalty: bool, wallet: Collection<int, WalletReward>, balance: int, pointsOffer: array{points: int, discountMinor: int}, sufra: ?array{balance: int, valueMinor: int, points: int, discountMinor: int}}
      */
     private function savings(Branch $branch, ?Customer $customer, ?PricedCart $bag): array
     {
@@ -396,6 +411,36 @@ class Checkout extends Component
             'pointsOffer' => $loyalty && $program !== null && $customer !== null
                 ? app(PointsRedemption::class)->clamp($program, $customer, $customer->points_balance, $beforePoints)
                 : ['points' => 0, 'discountMinor' => 0],
+            'sufra' => $this->sufraOffer($branch, $customer, $bag),
+        ];
+    }
+
+    /**
+     * @return ?array{balance: int, valueMinor: int, points: int, discountMinor: int}
+     */
+    private function sufraOffer(Branch $branch, ?Customer $customer, ?PricedCart $bag): ?array
+    {
+        $sufra = $customer === null || $customer->is_test || $bag === null ? null : SufraPoints::for($branch->restaurant_id);
+
+        if ($sufra === null || $customer === null || $bag === null) {
+            return null;
+        }
+
+        $before = $bag->subtotalMinor - array_sum(array_map(fn (Adjustment $a): int => $a->kind === Adjustment::SUFRA ? 0 : $a->amountMinor, $bag->adjustments));
+        $quote = $sufra->balance($customer->phone, $before);
+
+        if ($quote === null || ! $quote['member'] || $quote['balance'] <= 0 || $quote['currency'] !== $branch->restaurant->currency || $quote['point_value'] <= 0) {
+            return null;
+        }
+
+        $points = min($quote['max_redeem_points'], intdiv(max(0, $before), $quote['point_value']));
+        $points = $points < $quote['min_redeem_points'] ? 0 : $points;
+
+        return [
+            'balance' => $quote['balance'],
+            'valueMinor' => $quote['balance'] * $quote['point_value'],
+            'points' => $points,
+            'discountMinor' => $points * $quote['point_value'],
         ];
     }
 

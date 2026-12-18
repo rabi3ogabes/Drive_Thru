@@ -17,5 +17,7 @@ final readonly class CheckoutBenefits
         public ?string $couponCode = null,
         public ?int $walletRewardId = null,
         public int $pointsToRedeem = 0,
+        /** Points from the group's shared balance at Sufra; the server caps them to what the order allows. */
+        public int $sufraPoints = 0,
     ) {}
 }
