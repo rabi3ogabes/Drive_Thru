@@ -47,7 +47,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         if (app()->isProduction()) {
-            $this->command->warn('Demo seeding is disabled in production.');
+            $this->command?->warn('Demo seeding is disabled in production.');
 
             return;
         }

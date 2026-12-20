@@ -29,8 +29,8 @@ final class InstallPlatform extends Command
 
     public function handle(): int
     {
-        $name = $this->option('name') ?: text('Full name', required: true);
-        $email = $this->option('email') ?: text('Email', required: true, validate: fn (string $v): ?string => filter_var($v, FILTER_VALIDATE_EMAIL) ? null : 'Enter a valid email.');
+        $name = $this->stringOption('name') ?: text('Full name', required: true);
+        $email = $this->stringOption('email') ?: text('Email', required: true, validate: fn (string $v): ?string => filter_var($v, FILTER_VALIDATE_EMAIL) ? null : 'Enter a valid email.');
         $password = $this->option('password') ?: $this->askPasswordTwice();
 
         if ($password === null) {
@@ -52,11 +52,11 @@ final class InstallPlatform extends Command
             return self::FAILURE;
         }
 
-        $user = User::query()->firstOrNew(['email' => mb_strtolower(trim((string) $email))]);
+        $user = User::query()->firstOrNew(['email' => mb_strtolower(trim($email))]);
         $existed = $user->exists;
 
         $user->forceFill([
-            'name' => trim((string) $name),
+            'name' => trim($name),
             'password' => $password,
             'is_super_admin' => true,
             'is_active' => true,
@@ -82,5 +82,13 @@ final class InstallPlatform extends Command
         $password = password('Password', required: true, hint: 'At least 10 characters, upper and lower case letters and a number.');
 
         return password('Password again', required: true) === $password ? $password : null;
+    }
+
+    /** A command option as text: options given without a value come back as an empty string. */
+    private function stringOption(string $key): string
+    {
+        $value = $this->option($key);
+
+        return is_string($value) ? $value : '';
     }
 }
