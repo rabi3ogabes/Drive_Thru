@@ -150,7 +150,7 @@ final class OpsController
 
         return response()->view('ops.no-branch', [
             'addUrl' => $canAdd ? BranchResource::getUrl(panel: 'app', tenant: $restaurant) : null,
-            'dashboardUrl' => Filament::getPanel('app')->getUrl($restaurant) ?? url('/'),
+            'dashboardUrl' => Filament::getPanel('app')?->getUrl($restaurant) ?? url('/'),
         ], 409);
     }
 

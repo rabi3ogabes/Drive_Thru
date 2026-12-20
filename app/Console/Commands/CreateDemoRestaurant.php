@@ -59,10 +59,10 @@ final class CreateDemoRestaurant extends Command
 
     public function handle(): int
     {
-        $name = trim((string) $this->option('name'));
-        $email = mb_strtolower(trim((string) $this->option('email')));
-        $phone = Phone::normalize((string) $this->option('phone'));
-        $slug = Str::slug((string) $this->option('slug'));
+        $name = trim($this->stringOption('name'));
+        $email = mb_strtolower(trim($this->stringOption('email')));
+        $phone = Phone::normalize($this->stringOption('phone'));
+        $slug = Str::slug($this->stringOption('slug'));
 
         $validator = Validator::make(
             ['name' => $name, 'email' => $email, 'phone' => $phone, 'slug' => $slug],
@@ -84,7 +84,7 @@ final class CreateDemoRestaurant extends Command
             return self::FAILURE;
         }
 
-        $password = (string) ($this->option('password') ?: $this->askPasswordTwice());
+        $password = $this->stringOption('password') ?: $this->askPasswordTwice();
 
         if ($password === '') {
             $this->components->error('The two passwords do not match. Nothing was changed.');
@@ -135,7 +135,7 @@ final class CreateDemoRestaurant extends Command
         ])->save();
 
         $first = Str::of($name)->explode(' ')->first() ?: $name;
-        $english = (string) ($this->option('restaurant') ?: $first.' Drive-Thru');
+        $english = $this->stringOption('restaurant') ?: $first.' Drive-Thru';
         $restaurant = app(CreateRestaurant::class)->handle(['en' => $english, 'ar' => 'درايف ثرو '.$first], owner: $owner, slug: $slug);
 
         $restaurant->forceFill([
@@ -221,5 +221,13 @@ final class CreateDemoRestaurant extends Command
         $password = password('Password', required: true, hint: 'At least 10 characters, upper and lower case letters and a number.');
 
         return password('Password again', required: true) === $password ? $password : '';
+    }
+
+    /** A command option as text: options given without a value come back as an empty string. */
+    private function stringOption(string $key): string
+    {
+        $value = $this->option($key);
+
+        return is_string($value) ? $value : '';
     }
 }

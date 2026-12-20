@@ -66,7 +66,7 @@ class Login extends BaseLogin
 
         $other = Filament::getPanel($panel->getId() === 'app' ? 'admin' : 'app');
 
-        return $user->canAccessPanel($other)
+        return $other !== null && $user->canAccessPanel($other)
             ? Lang::text('security.login.other_panel.'.$other->getId(), ['url' => $other->getLoginUrl()])
             : null;
     }

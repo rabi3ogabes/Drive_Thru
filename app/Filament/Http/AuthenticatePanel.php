@@ -36,7 +36,7 @@ final class AuthenticatePanel extends Authenticate
         if ($panel !== null && $user instanceof User && $user->is_active && ! $user->canAccessPanel($panel)) {
             $other = Filament::getPanel($panel->getId() === 'app' ? 'admin' : 'app');
 
-            throw new HttpResponseException($user->canAccessPanel($other)
+            throw new HttpResponseException($other !== null && $user->canAccessPanel($other)
                 ? redirect()->to(url($other->getPath()))
                 : response()->view('errors.no-access', ['logoutUrl' => Filament::getLogoutUrl()], 403));
         }
