@@ -79,6 +79,7 @@ final class Messenger
 
             if ($result->sent) {
                 $delivery->forceFill(['status' => MessageDelivery::SENT, 'provider_message_id' => $result->providerMessageId])->save();
+                LateFallback::remember($message, $delivery);
 
                 return $delivery;
             }

@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Domain\Crm\Consent;
 use App\Domain\Customers\Models\Customer;
 use App\Domain\Messaging\Data\Message;
+use App\Domain\Messaging\LateFallback;
 use App\Domain\Messaging\Models\MessageDelivery;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -122,7 +123,11 @@ final class MessagingWebhookController
             return;
         }
 
-        MessageDelivery::withoutTenancy()->where('provider_message_id', $providerId)->first()
-            ?->report($status, is_string($error) ? $error : null);
+        $delivery = MessageDelivery::withoutTenancy()->where('provider_message_id', $providerId)->first();
+
+        if ($delivery !== null) {
+            $delivery->report($status, is_string($error) ? $error : null);
+            app(LateFallback::class)->reported($delivery);
+        }
     }
 }
