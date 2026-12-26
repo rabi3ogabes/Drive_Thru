@@ -96,15 +96,31 @@ final class OrderDesk
     {
         $this->guard($operator, $order, P::OperateOrders, P::OperateKitchen);
 
+        return $this->reopening($order, fn (): Order => $this->transition->reEnable($order, $operator->actorType, $operator->actorId, $this->reason($reason)));
+    }
+
+    /**
+     * Any move out of "cancelled" takes back the stock the cancellation
+     * released, and is refused once the money was given back.
+     *
+     * @param  callable(): Order  $move
+     *
+     * @throws OperationRefused
+     */
+    private function reopening(Order $order, callable $move): Order
+    {
+        if ($order->status !== OrderStatus::Cancelled) {
+            return $move();
+        }
+
         if ($order->payment_status === PaymentStatus::Refunded) {
             throw OperationRefused::because('refunded');
         }
 
-        return DB::transaction(function () use ($operator, $order, $reason): Order {
-            $order = $this->transition->reEnable($order, $operator->actorType, $operator->actorId, $this->reason($reason));
+        return DB::transaction(function () use ($move): Order {
+            $order = $move();
             $order->loadMissing(['items.product', 'branch']);
 
-            // Take the stock back that the cancellation released.
             foreach ($order->items as $item) {
                 if ($item->product !== null) {
                     $this->stock->consume($item->product, $order->branch, $item->quantity);
@@ -120,7 +136,7 @@ final class OrderDesk
     {
         $this->guardOverride($operator, $order);
 
-        return $this->transition->resetAsNew($order, $operator->actorType, $operator->actorId, $this->reason($reason));
+        return $this->reopening($order, fn (): Order => $this->transition->resetAsNew($order, $operator->actorType, $operator->actorId, $this->reason($reason)));
     }
 
     /** @throws OperationRefused|InvalidTransition */
@@ -128,7 +144,11 @@ final class OrderDesk
     {
         $this->guardOverride($operator, $order);
 
-        return $this->transition->override($order, $to, $operator->actorType, $operator->actorId, $this->reason($reason));
+        if ($to === OrderStatus::Cancelled) {
+            return $this->cancel->byOverride($order, $operator->actorType, $operator->actorId, $this->reason($reason));
+        }
+
+        return $this->reopening($order, fn (): Order => $this->transition->override($order, $to, $operator->actorType, $operator->actorId, $this->reason($reason)));
     }
 
     /** @throws OperationRefused */
