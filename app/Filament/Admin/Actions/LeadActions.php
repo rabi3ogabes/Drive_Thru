@@ -10,6 +10,7 @@ use App\Domain\Growth\Actions\ConvertLead;
 use App\Domain\Growth\Actions\UpdateLeadStatus;
 use App\Domain\Growth\Enums\LeadStatus;
 use App\Domain\Growth\Models\Lead;
+use App\Domain\Services\Enums\Service;
 use App\Filament\Admin\Resources\Restaurants\RestaurantResource;
 use App\Filament\Admin\Resources\Restaurants\Schemas\OnboardingSteps;
 use App\Models\User;
@@ -144,6 +145,7 @@ final class LeadActions
                     'send_invitation' => true,
                     'plan_id' => $plan?->id,
                     'branches' => $record->branches_count,
+                    'services' => $record->services ?: [Service::DriveThru->value],
                     'trial_days' => $plan->trial_days ?? 14,
                     'negotiated_price' => $plan?->isCustomPriced() ?? false,
                 ];

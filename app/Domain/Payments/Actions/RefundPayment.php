@@ -80,7 +80,11 @@ final class RefundPayment
             $fully = $payment->refunded_minor >= $payment->amount_minor;
             $payment->forceFill(['refunded_at' => now(), 'status' => $fully ? PaymentStatus::Refunded : $payment->status])->save();
 
-            if ($fully) {
+            // Another payment may still stand for the order (it was paid twice and one is given back).
+            $stillPaid = $fully && Payment::withoutTenancy()->where('order_id', $payment->order_id)->whereKeyNot($payment->id)
+                ->where('status', PaymentStatus::Paid)->exists();
+
+            if ($fully && ! $stillPaid) {
                 Order::withoutTenancy()->whereKey($payment->order_id)->update(['payment_status' => PaymentStatus::Refunded->value]);
             }
         });

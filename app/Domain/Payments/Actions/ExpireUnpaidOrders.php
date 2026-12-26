@@ -6,6 +6,7 @@ namespace App\Domain\Payments\Actions;
 
 use App\Domain\Ordering\Actions\CancelOrder;
 use App\Domain\Ordering\Enums\OrderStatus;
+use App\Domain\Ordering\Enums\PaymentStatus;
 use App\Domain\Ordering\Exceptions\InvalidTransition;
 use App\Domain\Ordering\Models\Order;
 use App\Domain\Ordering\Models\Payment;
@@ -41,18 +42,34 @@ final class ExpireUnpaidOrders
             ->get();
 
         foreach ($orders as $order) {
-            $payment = Payment::withoutTenancy()->where('order_id', $order->id)->latest('id')->first();
-            $status = $payment === null ? null : $this->gateways->forPayment($payment)?->lookup($payment);
-            $payment?->forceFill(['last_checked_at' => now()])->save();
+            // Every try is checked, not only the last: the guest may have paid the first and then started again.
+            $payments = Payment::withoutTenancy()->where('order_id', $order->id)->latest('id')->get();
+            $paid = false;
+            $undecided = false;
 
-            if ($payment !== null && $status?->isPaid() === true) {
-                $this->complete->handle($payment, true, details: ['transaction' => $status->transaction, 'fee_minor' => $status->feeMinor]);
+            foreach ($payments as $payment) {
+                $status = $this->gateways->forPayment($payment)?->lookup($payment);
+                $payment->forceFill(['last_checked_at' => now()])->save();
+
+                if ($status?->isPaid() === true) {
+                    $this->complete->handle($payment, true, details: ['transaction' => $status->transaction, 'fee_minor' => $status->feeMinor]);
+                    $paid = true;
+
+                    break;
+                }
+
+                // In progress, or the provider can't be reached about a payment it knows: never cancel on a guess.
+                $undecided = $undecided || $status?->isPending() === true
+                    || ($payment->status === PaymentStatus::Pending && $payment->provider_transaction !== null && $status?->isFailed() !== true);
+            }
+
+            if ($paid) {
                 $counts['paid']++;
 
                 continue;
             }
 
-            if ($status?->isPending() === true && $order->placed_at?->greaterThan(now()->subHours((int) config('payments.pending_max_hours'))) === true) {
+            if ($undecided && $order->placed_at?->greaterThan(now()->subHours((int) config('payments.pending_max_hours'))) === true) {
                 $counts['waiting']++;
 
                 continue;
