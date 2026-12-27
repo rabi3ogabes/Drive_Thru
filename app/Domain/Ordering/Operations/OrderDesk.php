@@ -90,7 +90,7 @@ final class OrderDesk
     /**
      * Undo a cancellation: back to the kitchen as received (not after a refund).
      *
-     * @throws OperationRefused|InvalidTransition
+     * @throws OperationRefused
      */
     public function reEnable(Operator $operator, Order $order, string $reason): Order
     {
@@ -131,7 +131,7 @@ final class OrderDesk
         });
     }
 
-    /** @throws OperationRefused|InvalidTransition */
+    /** @throws OperationRefused */
     public function resetAsNew(Operator $operator, Order $order, string $reason): Order
     {
         $this->guardOverride($operator, $order);
