@@ -19,7 +19,8 @@ use Illuminate\Support\Facades\DB;
  * Records a confirmed payment outcome (from a verified callback, webhook or
  * status lookup). Approved: the order is paid and goes to the kitchen.
  * Declined: the order waits so the guest can try again or pay at the window.
- * Money that arrives for an order already cancelled is refunded at once.
+ * Money that arrives for an order already cancelled, or already paid by another
+ * payment, is refunded at once.
  * Safe to call any number of times: providers retry.
  */
 final class CompletePayment
@@ -31,16 +32,16 @@ final class CompletePayment
      */
     public function handle(Payment $payment, bool $approved, ?string $reason = null, array $details = []): void
     {
-        $refundLateMoney = false;
+        $refundReason = null;
 
-        DB::transaction(function () use ($payment, $approved, $reason, $details, &$refundLateMoney): void {
+        DB::transaction(function () use ($payment, $approved, $reason, $details, &$refundReason): void {
             $payment = Payment::withoutTenancy()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
 
             if (! in_array($payment->status, [PaymentStatus::Pending, PaymentStatus::Failed], true) || ($payment->status === PaymentStatus::Failed && ! $approved)) {
                 return;
             }
 
-            $order = Order::withoutTenancy()->findOrFail($payment->order_id);
+            $order = Order::withoutTenancy()->whereKey($payment->order_id)->lockForUpdate()->firstOrFail();
             $provider = array_filter([
                 'provider_transaction' => $details['transaction'] ?? null,
                 'fee_minor' => $details['fee_minor'] ?? null,
@@ -59,6 +60,14 @@ final class CompletePayment
             }
 
             $payment->forceFill(['status' => PaymentStatus::Paid, 'paid_at' => now(), 'failure_reason' => null, ...$provider])->save();
+
+            // The guest paid the same order twice (two tabs, or back and pay again): the first payment stands.
+            if ($order->payment_status === PaymentStatus::Paid) {
+                $refundReason = 'order_already_paid';
+
+                return;
+            }
+
             $order->forceFill(['payment_status' => PaymentStatus::Paid])->save();
 
             if ($order->status === OrderStatus::PendingPayment) {
@@ -66,13 +75,15 @@ final class CompletePayment
                 $this->transition->handle($order, $next, TransitionOrder::SYSTEM, note: 'payment.approved');
             }
 
-            $refundLateMoney = $order->status === OrderStatus::Cancelled;
+            if ($order->status === OrderStatus::Cancelled) {
+                $refundReason = 'order_cancelled_before_payment';
+            }
 
             DB::afterCommit(fn () => PaymentSucceeded::dispatch($payment));
         });
 
-        if ($refundLateMoney) {
-            app(RefundPayment::class)->handle($payment->fresh() ?? $payment, null, 'order_cancelled_before_payment', 'system');
+        if ($refundReason !== null) {
+            app(RefundPayment::class)->handle($payment->fresh() ?? $payment, null, $refundReason, 'system');
         }
     }
 }

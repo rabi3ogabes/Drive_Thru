@@ -57,15 +57,23 @@ final class CancelOrder
         return $this->cancel($order, $actorType, $actorId, $reason);
     }
 
+    /** A manager cancels from any status (even picked up): same refund and stock as any other cancellation. */
+    public function byOverride(Order $order, string $actorType, int $actorId, string $reason): Order
+    {
+        return $this->cancel($order, $actorType, $actorId, $reason, override: true);
+    }
+
     public function bySystem(Order $order, string $reason): Order
     {
         return $this->cancel($order, TransitionOrder::SYSTEM, null, $reason);
     }
 
-    private function cancel(Order $order, string $actorType, ?int $actorId, string $reason): Order
+    private function cancel(Order $order, string $actorType, ?int $actorId, string $reason, bool $override = false): Order
     {
-        $order = DB::transaction(function () use ($order, $actorType, $actorId, $reason): Order {
-            $this->transition->handle($order, OrderStatus::Cancelled, $actorType, $actorId, $reason);
+        $order = DB::transaction(function () use ($order, $actorType, $actorId, $reason, $override): Order {
+            $override
+                ? $this->transition->override($order, OrderStatus::Cancelled, $actorType, (int) $actorId, $reason)
+                : $this->transition->handle($order, OrderStatus::Cancelled, $actorType, $actorId, $reason);
 
             // A payment still waiting at the provider stops here; if the money arrives later it is refunded then.
             Payment::withoutTenancy()->where('order_id', $order->id)->where('status', PaymentStatus::Pending)

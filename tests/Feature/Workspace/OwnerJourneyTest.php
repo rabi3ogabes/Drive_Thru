@@ -178,3 +178,12 @@ it('shows opening hours exactly as stored, without shifting time zones', functio
 
     expect($branch->hours()->first()?->opens_at)->toBe('07:00');
 });
+
+it('gives every link a copy button the browser can run', function () {
+    $restaurant = restaurant(slug: 'masar');
+    app(CreateBranch::class)->handle($restaurant, ['name' => ['en' => 'Lusail', 'ar' => 'لوسيل']]);
+
+    $this->actingAs(ownerOf($restaurant))->get('/app/masar/links')->assertOk()
+        ->assertDontSee('@js(', false)
+        ->assertSee('clipboard?.writeText(', false);
+});

@@ -5,7 +5,9 @@ use App\Domain\Access\Models\PlatformRole;
 use App\Domain\Access\Models\UserInvitation;
 use App\Domain\Access\Notifications\InvitationNotification;
 use App\Domain\Billing\Enums\SubscriptionStatus;
+use App\Domain\Billing\Models\Invoice;
 use App\Domain\Billing\Models\Plan;
+use App\Domain\Billing\PlanCatalog;
 use App\Domain\Growth\Actions\ConvertLead;
 use App\Domain\Growth\Actions\SubmitLead;
 use App\Domain\Growth\Actions\UpdateLeadStatus;
@@ -14,6 +16,8 @@ use App\Domain\Growth\Enums\LeadStatus;
 use App\Domain\Growth\Models\Lead;
 use App\Domain\Growth\Notifications\LeadAcknowledgement;
 use App\Domain\Growth\Notifications\NewLeadReceived;
+use App\Domain\Services\Enums\Service;
+use App\Domain\Services\ServicePricing;
 use App\Domain\Staff\Models\Employee;
 use App\Domain\Tenancy\Actions\OnboardClient;
 use App\Domain\Tenancy\Data\OnboardClientData;
@@ -146,4 +150,24 @@ it('keeps a suspended restaurant open to its owner only', function () {
     $this->actingAs($cashier)->get('/app/masar')->assertForbidden();
 
     expect(Employee::withoutTenancy()->count())->toBe(2);
+});
+
+it('opens a client that can take orders from day one, free during the trial', function () {
+    app(PlanCatalog::class)->install();
+    $admin = User::factory()->superAdmin()->create();
+    $result = app(OnboardClient::class)->handle(clientData(['plan' => Plan::query()->available()->first(), 'trialDays' => 14, 'services' => [Service::DriveThru, Service::Rewards]]), $admin);
+    $restaurant = $result['restaurant']->fresh();
+
+    expect($restaurant->hasService(Service::DriveThru))->toBeTrue()
+        ->and($restaurant->hasService(Service::Rewards))->toBeTrue()
+        ->and($restaurant->hasService(Service::ReadyCall))->toBeFalse()
+        ->and(Invoice::withoutTenancy()->count())->toBe(0);
+});
+
+it('bills the chosen services at once when there is no trial', function () {
+    app(PlanCatalog::class)->install();
+    $result = app(OnboardClient::class)->handle(clientData(['plan' => Plan::query()->available()->first(), 'trialDays' => 0, 'services' => [Service::DriveThru]]), User::factory()->superAdmin()->create());
+
+    expect(Invoice::withoutTenancy()->where('restaurant_id', $result['restaurant']->id)->sole()->total_minor)
+        ->toBeGreaterThanOrEqual(app(ServicePricing::class)->listPriceMinor(Service::DriveThru));
 });

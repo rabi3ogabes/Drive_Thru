@@ -189,7 +189,7 @@
                     @if ($tracking)
                         <div class="rounded-2xl bg-ivory-50 p-3 ring-1 ring-ink-950/5"
                              x-data="{
-                                on: false, distance: null, eta: null, watch: null, last: 0,
+                                on: false, distance: null, eta: null, watch: null, last: 0, latest: null, timer: null,
                                 every: {{ max(5, $order->branch->location_ping_seconds) * 1000 }},
                                 key: 'dtp.loc.{{ $order->id }}',
                                 init() { try { if (sessionStorage.getItem(this.key) === 'on') this.start() } catch (e) {} },
@@ -204,7 +204,14 @@
                                     );
                                 },
                                 async send(p) {
-                                    if (Date.now() - this.last < this.every) return;
+                                    // Too soon: keep the newest position and send it when its turn comes,
+                                    // so a car that stops between two pings is still seen arriving.
+                                    this.latest = p;
+                                    const wait = this.every - (Date.now() - this.last);
+                                    if (wait > 0) {
+                                        this.timer ??= setTimeout(() => { this.timer = null; if (this.on) this.send(this.latest) }, wait);
+                                        return;
+                                    }
                                     this.last = Date.now();
                                     const r = await $wire.ping(p.coords.latitude, p.coords.longitude);
                                     this.distance = r?.distance_m ?? null;
@@ -213,11 +220,12 @@
                                 },
                                 stop() {
                                     if (this.watch !== null) navigator.geolocation.clearWatch(this.watch);
-                                    this.watch = null;
+                                    clearTimeout(this.timer);
+                                    this.watch = this.timer = null;
                                     this.on = false;
                                     try { sessionStorage.removeItem(this.key) } catch (e) {}
                                 },
-                                destroy() { if (this.watch !== null) navigator.geolocation.clearWatch(this.watch) },
+                                destroy() { clearTimeout(this.timer); if (this.watch !== null) navigator.geolocation.clearWatch(this.watch) },
                                 get away() { return this.distance === null ? '' : (this.distance >= 1000 ? (this.distance / 1000).toFixed(1) + ' ' + @js(__('guest.home.km')) : this.distance + ' ' + @js(__('guest.order.metres'))) },
                              }">
                             <div x-show="! on" class="flex items-center gap-3">

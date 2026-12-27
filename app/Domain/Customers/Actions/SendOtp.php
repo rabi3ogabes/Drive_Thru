@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\RateLimiter;
 /**
  * Sends a 6-digit sign-in code (WhatsApp first, SMS fallback). Limits:
  * one send per 30 s, 5 per phone and 10 per IP per 10 minutes. The code is
- * stored only as an HMAC and expires after 5 minutes.
+ * stored only as an HMAC and expires after 5 minutes (the message itself is
+ * kept encrypted for that time, see LateFallback).
  *
  * Returns the plain code only in the local environment (shown as a demo
  * hint); everywhere else it exists only in the message.

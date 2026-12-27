@@ -269,3 +269,37 @@ it('checks the API connection from settings', function () {
         ->and($gateway->verifyConnection())->toBeFalse()
         ->and(ProviderCall::withoutTenancy()->where('provider', 'sadad')->where('operation', 'login')->pluck('ok')->all())->toBe([true, false]);
 });
+
+it('refunds the second payment when a guest pays the same order twice', function () {
+    Http::fake([
+        '*/userbusinesses/login' => Http::response(['accessToken' => 'tok']),
+        '*/transactions/refundTransaction' => Http::response(['invoicenumber' => 'R1']),
+    ]);
+    [$order, $first] = sadadOrder(sadadRestaurant());
+    // The guest goes back and starts paying again, then finishes both SADAD pages.
+    app(StartPayment::class)->handle($order, PaymentMethod::Card);
+    $second = Payment::withoutTenancy()->where('order_id', $order->id)->latest('id')->first();
+
+    $this->post(route('payments.sadad.callback'), sadadCallback($first, 3));
+    $this->post(route('payments.sadad.callback'), sadadCallback($second, 3));
+    $this->post(route('payments.sadad.callback'), sadadCallback($second, 3)); // SADAD repeats itself
+
+    expect($first->fresh()->status)->toBe(PaymentStatus::Paid)
+        ->and($second->fresh()->status)->toBe(PaymentStatus::Refunded)
+        ->and(Refund::withoutTenancy()->sole()->payment_id)->toBe($second->id)
+        ->and($order->fresh()->payment_status)->toBe(PaymentStatus::Paid)
+        ->and($order->fresh()->status)->toBe(OrderStatus::Received);
+});
+
+it('does not cancel an order while SADAD cannot be reached about a payment it knows', function () {
+    Http::fake(['*' => Http::response([], 503)]);
+    [$order, $payment] = sadadOrder(sadadRestaurant());
+    $this->post(route('payments.sadad.callback'), sadadCallback($payment, 1)); // "in progress", with a transaction number
+
+    $this->travel(30)->minutes();
+    expect(app(ExpireUnpaidOrders::class)->handle())->toBe(['paid' => 0, 'cancelled' => 0, 'waiting' => 1])
+        ->and($order->fresh()->status)->toBe(OrderStatus::PendingPayment);
+
+    $this->travel(27)->hours();
+    expect(app(ExpireUnpaidOrders::class)->handle()['cancelled'])->toBe(1);
+});

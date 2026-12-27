@@ -14,6 +14,7 @@ use App\Domain\Menu\Models\ModifierOption;
 use App\Domain\Menu\Models\Product;
 use App\Domain\Ordering\Actions\CancelOrder;
 use App\Domain\Ordering\Actions\PlaceOrder;
+use App\Domain\Ordering\Actions\TransitionOrder;
 use App\Domain\Ordering\Data\OrderRequest;
 use App\Domain\Ordering\Enums\OrderStatus;
 use App\Domain\Ordering\Enums\OrderTiming;
@@ -234,4 +235,16 @@ it('never lets a customer order from another restaurant', function () {
 
     expect(fn () => orderFor($stranger, $branch, [['key' => 'a', 'product_id' => item($branch->restaurant)->id, 'quantity' => 1]]))
         ->toThrow(OrderRejected::class);
+});
+
+it('stops counting an order once it is cancelled, and counts it again when re-enabled', function () {
+    [$restaurant, $branch, $customer] = shop();
+    $order = orderFor($customer, $branch, [['key' => 'a', 'product_id' => item($restaurant, 1000)->id, 'quantity' => 1]]);
+    expect($customer->fresh())->orders_count->toBe(1)->total_spent_minor->toBe($order->total_minor);
+
+    app(CancelOrder::class)->bySystem($order, 'payment_timeout');
+    expect($customer->fresh())->orders_count->toBe(0)->total_spent_minor->toBe(0);
+
+    app(TransitionOrder::class)->reEnable($order->fresh(), TransitionOrder::STAFF, 1, 'mistake');
+    expect($customer->fresh())->orders_count->toBe(1)->total_spent_minor->toBe($order->total_minor);
 });

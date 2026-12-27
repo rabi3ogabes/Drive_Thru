@@ -40,7 +40,7 @@
 
                             <div class="mt-3 flex flex-wrap items-center gap-2">
                                 <x-filament::button size="xs" color="gray" icon="heroicon-m-clipboard-document"
-                                    x-on:click="navigator.clipboard?.writeText(@js($item['url'])); copied = true; setTimeout(() => copied = false, 1800)">
+                                    x-on:click="navigator.clipboard?.writeText({{ \Illuminate\Support\Js::from($item['url']) }}); copied = true; setTimeout(() => copied = false, 1800)">
                                     <span x-show="! copied">{{ __('links.copy') }}</span>
                                     <span x-show="copied" x-cloak>{{ __('links.copied') }}</span>
                                 </x-filament::button>

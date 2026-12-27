@@ -164,3 +164,40 @@ it('respects guests who turned order messages off', function () {
 
     expect(MessageDelivery::withoutTenancy()->pluck('purpose')->all())->toBe(['receipt']);
 });
+
+function waReport(string $id, string $status): void
+{
+    $body = json_encode(['entry' => [['changes' => [['value' => ['statuses' => [['id' => $id, 'status' => $status, 'errors' => [['title' => 'Message undeliverable']]]]]]]]]]);
+    test()->call('POST', '/webhooks/whatsapp', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_HUB_SIGNATURE_256' => 'sha256='.hash_hmac('sha256', $body, 'wa-app-secret')], $body)->assertOk();
+}
+
+function fakeWhatsAppAndSms(): void
+{
+    Http::fake([
+        'graph.facebook.com/*' => Http::response(waOk('wamid.LATE')),
+        'api2.smsala.com/SendSmsV2' => Http::response([['Status' => 'Success', 'OperationCode' => 0, 'MessageId' => 26]]),
+    ]);
+}
+
+it('sends the same code by SMS once when Meta reports later that WhatsApp could not deliver it', function () {
+    fakeWhatsAppAndSms();
+    $sent = app(SendOtp::class)->handle(restaurant(), '55551234', '10.0.0.1');
+    Http::assertSentCount(1);
+
+    waReport('wamid.LATE', 'failed');
+    waReport('wamid.LATE', 'failed');
+
+    Http::assertSentCount(2);
+    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/SendSmsV2') && str_contains($request['messageText'], $sent['demo_code']));
+    expect(MessageDelivery::withoutTenancy()->orderBy('id')->pluck('status', 'channel')->all())->toBe(['whatsapp' => 'failed', 'sms' => 'sent']);
+});
+
+it('sends no SMS once the code was delivered or has expired', function (string $case) {
+    fakeWhatsAppAndSms();
+    app(SendOtp::class)->handle(restaurant(), '55551234', '10.0.0.1');
+
+    $case === 'delivered' ? waReport('wamid.LATE', 'delivered') : $this->travel(6)->minutes();
+    waReport('wamid.LATE', 'failed');
+
+    Http::assertSentCount(1);
+})->with(['delivered', 'expired']);

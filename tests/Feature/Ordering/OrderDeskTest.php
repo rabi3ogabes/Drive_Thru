@@ -208,3 +208,18 @@ it('refuses a step the order has moved past', function () {
 
     expect(fn () => desk()->stationDone($kitchen, $order->fresh(), StationKind::General))->toThrow(InvalidTransition::class);
 });
+
+it('gives the money back when a manager sets a paid order to cancelled by hand, and never revives it after', function () {
+    $branch = deskBranch();
+    $branch->restaurant->forceFill(['order_override_enabled' => true])->save();
+    $owner = Operator::staff(ownerOf($branch->restaurant), $branch->restaurant_id);
+    $paid = deskOrder($branch, overrides: ['paymentMethod' => PaymentMethod::ApplePay]);
+    app(StartPayment::class)->handle($paid, PaymentMethod::ApplePay);
+    expect($paid->fresh()->payment_status)->toBe(PaymentStatus::Paid);
+
+    desk()->setStatus($owner, $paid->fresh(), OrderStatus::Cancelled, 'Wrong branch');
+
+    expect($paid->fresh())->status->toBe(OrderStatus::Cancelled)->payment_status->toBe(PaymentStatus::Refunded)
+        ->and(fn () => desk()->setStatus($owner, $paid->fresh(), OrderStatus::Ready, 'Oops'))->toThrow(OperationRefused::class, __('ops.refused.refunded'))
+        ->and(fn () => desk()->resetAsNew($owner, $paid->fresh(), 'Oops'))->toThrow(OperationRefused::class, __('ops.refused.refunded'));
+});

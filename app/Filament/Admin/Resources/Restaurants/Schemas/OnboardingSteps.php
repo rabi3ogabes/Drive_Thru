@@ -6,6 +6,8 @@ namespace App\Filament\Admin\Resources\Restaurants\Schemas;
 
 use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\PlanCatalog;
+use App\Domain\Services\Enums\Service;
+use App\Domain\Services\ServicePricing;
 use App\Domain\Tenancy\Actions\CreateRestaurant;
 use App\Domain\Tenancy\Data\OnboardClientData;
 use App\Filament\Admin\Resources\Plans\PlanResource;
@@ -14,6 +16,7 @@ use App\Support\Digits;
 use App\Support\Locales;
 use App\Support\Money;
 use DateTimeZone;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
@@ -173,6 +176,13 @@ final class OnboardingSteps
                     $set('trial_days', $plan->trial_days ?? 0);
                     $set('negotiated_price', $plan?->isCustomPriced() ?? false);
                 }),
+            CheckboxList::make('services')
+                ->label(__('clients.fields.services'))
+                ->helperText(__('clients.fields.services_hint'))
+                ->options(fn (): array => self::serviceOptions())
+                ->default([Service::DriveThru->value])
+                ->required()
+                ->columns(['default' => 1, 'md' => 3]),
             Grid::make(['default' => 1, 'md' => 3])->schema([
                 TextInput::make('branches')
                     ->label(__('clients.fields.branches'))
@@ -227,6 +237,9 @@ final class OnboardingSteps
                 'plan' => (string) self::plan($get('plan_id'))?->name,
                 'branches' => (int) $get('branches'),
             ])),
+            Text::make(fn (Get $get): string => __('clients.wizard.review_services', [
+                'services' => implode(__('clients.wizard.list_separator'), array_map(fn (Service $s): string => $s->getLabel(), self::services($get('services')))),
+            ])),
             Text::make(fn (Get $get): string => (int) $get('trial_days') > 0
                 ? trans_choice('clients.wizard.review_trial', (int) $get('trial_days'), ['count' => (int) $get('trial_days')])
                 : __('clients.wizard.review_no_trial'))
@@ -254,6 +267,26 @@ final class OnboardingSteps
 
             return Plan::query()->available()->get();
         });
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function serviceOptions(): array
+    {
+        $pricing = app(ServicePricing::class);
+
+        return collect(Service::cases())->mapWithKeys(fn (Service $s): array => [
+            $s->value => $s->getLabel().' · '.Money::format($pricing->listPriceMinor($s), $pricing->currency()).' '.__('services.per_branch_month'),
+        ])->all();
+    }
+
+    /**
+     * @return list<Service>
+     */
+    private static function services(mixed $values): array
+    {
+        return array_values(array_filter(Service::cases(), fn (Service $s): bool => in_array($s->value, (array) $values, true)));
     }
 
     public static function plan(mixed $id): ?Plan
@@ -284,6 +317,7 @@ final class OnboardingSteps
             locale: (string) ($data['default_locale'] ?? 'ar'),
             contactPhone: $data['contact_phone'] ?? null,
             sendInvitation: (bool) ($data['send_invitation'] ?? true),
+            services: self::services($data['services'] ?? []),
         );
     }
 }

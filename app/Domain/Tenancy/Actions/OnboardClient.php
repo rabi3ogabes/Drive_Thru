@@ -6,6 +6,7 @@ namespace App\Domain\Tenancy\Actions;
 
 use App\Domain\Access\Actions\InviteUser;
 use App\Domain\Billing\Actions\StartSubscription;
+use App\Domain\Services\Actions\ManageServices;
 use App\Domain\Tenancy\Data\OnboardClientData;
 use App\Domain\Tenancy\Models\Restaurant;
 use App\Models\User;
@@ -24,6 +25,7 @@ final class OnboardClient
         private readonly CreateRestaurant $createRestaurant,
         private readonly StartSubscription $startSubscription,
         private readonly InviteUser $inviteUser,
+        private readonly ManageServices $services,
     ) {}
 
     /**
@@ -34,7 +36,7 @@ final class OnboardClient
         $email = Str::lower(trim($data->ownerEmail));
 
         /** @var array{restaurant: Restaurant, owner: User, needs_invitation: bool} $result */
-        $result = DB::transaction(function () use ($data, $email): array {
+        $result = DB::transaction(function () use ($data, $email, $actor): array {
             $owner = User::query()->where('email', $email)->first();
             $isNewOwner = $owner === null;
 
@@ -72,6 +74,11 @@ final class OnboardClient
                 unitPriceMinor: $data->unitPriceMinor,
             );
 
+            // Free during a trial (the first period invoice includes them), billed from today without one.
+            foreach ($data->services as $service) {
+                $this->services->activate($restaurant, $service, $actor);
+            }
+
             return ['restaurant' => $restaurant, 'owner' => $owner, 'needs_invitation' => $isNewOwner];
         });
 
@@ -79,7 +86,7 @@ final class OnboardClient
             ->performedOn($result['restaurant'])
             ->causedBy($actor)
             ->event('client.onboarded')
-            ->withProperties(['plan' => $data->plan->key, 'branches' => $data->branches])
+            ->withProperties(['plan' => $data->plan->key, 'branches' => $data->branches, 'services' => array_column($data->services, 'value')])
             ->log('Client onboarded');
 
         $url = $result['needs_invitation']

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Ordering\Actions;
 
+use App\Domain\Customers\Models\Customer;
 use App\Domain\Ordering\Enums\OrderStatus;
 use App\Domain\Ordering\Events\OrderStatusChanged;
 use App\Domain\Ordering\Exceptions\InvalidTransition;
@@ -149,6 +150,7 @@ final class TransitionOrder
                 OrderItem::withoutTenancy()->where('order_id', $fresh->id)->update(['done_at' => null]);
             }
 
+            $this->countForCustomer($fresh, $from, $to);
             $this->record($fresh, $from, $to, $actorType, $actorId, $note);
 
             if ($override) {
@@ -171,6 +173,26 @@ final class TransitionOrder
 
             return $order;
         });
+    }
+
+    /**
+     * A cancelled order is no longer one of the guest's orders (so a failed
+     * payment never uses up a first-order offer); re-enabled, it counts again.
+     */
+    private function countForCustomer(Order $order, OrderStatus $from, OrderStatus $to): void
+    {
+        $sign = ($from === OrderStatus::Cancelled ? 1 : 0) - ($to === OrderStatus::Cancelled ? 1 : 0);
+
+        if ($sign === 0) {
+            return;
+        }
+
+        $customer = Customer::withoutTenancy()->whereKey($order->customer_id)->lockForUpdate()->first();
+
+        $customer?->forceFill([
+            'orders_count' => max(0, $customer->orders_count + $sign),
+            'total_spent_minor' => max(0, $customer->total_spent_minor + $sign * $order->total_minor),
+        ])->save();
     }
 
     private function record(Order $order, ?OrderStatus $from, OrderStatus $to, string $actorType, ?int $actorId, ?string $note): void
